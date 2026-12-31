@@ -23,7 +23,7 @@ export const startDrag = (e: React.PointerEvent, o: Opt) => {
   if (e.button !== 0) return;
   e.stopPropagation();
   const touch = e.pointerType !== 'mouse', x0 = e.clientX, y0 = e.clientY, pid = e.pointerId;
-  let x = x0, y = y0, active = false, hold = 0, loop = 0;
+  let x = x0, y = y0, active = false, far = false, hold = 0, loop = 0;
   const begin = () => {
     active = true; document.body.classList.add('dragging'); o.onStart?.(); if (touch) navigator.vibrate?.(12);
     loop = window.setInterval(() => { locator?.scroll(x, y); o.onMove(x, y); }, 30);
@@ -35,11 +35,14 @@ export const startDrag = (e: React.PointerEvent, o: Opt) => {
     document.body.classList.remove('dragging');
     // De browser stuurt hierna nog een klik; die mag niet op het net geopende scherm landen.
     if (active || click) { const eat = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); }; addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => removeEventListener('click', eat, true), 350); }
-    if (active) o.onEnd(ok); else if (click) o.onClick?.();
+    // Vasthouden zonder te bewegen is gewoon een tik, ook als het toestel even hapert.
+    if (active) o.onEnd(ok && far);
+    if (click && !far) o.onClick?.();
   };
   const move = (ev: PointerEvent) => {
     if (ev.pointerId !== pid) return;
     x = ev.clientX; y = ev.clientY;
+    if (Math.hypot(x - x0, y - y0) > 4) far = true;
     if (active) return o.onMove(x, y);
     const d = Math.hypot(x - x0, y - y0);
     if (touch) { if (d > 9) stop(false); } else if (d > 4) { begin(); o.onMove(x, y); }
