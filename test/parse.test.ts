@@ -17,7 +17,7 @@ const cases: [string, object][] = [
   ['sporten vanavond', { title: 'Sporten', date: D, start: 1140 }],
   ['morgenavond 8 uur film', { title: 'Film', date: '2027-01-13', start: 1200 }],
   ['huur betalen elke maand', { title: 'Huur betalen', date: D, repeat: { unit: 'maand', n: 1, dom: 12 } }],
-  ['lezen 45 min', { title: 'Lezen', dur: 2, date: null, start: null }],
+  ['lezen 45 min', { title: 'Lezen', dur: 1.5, date: null, start: null }],
   ['schrijven om 9 uur 2 uur', { title: 'Schrijven', start: 540, dur: 4, date: '2027-01-13' }],
   ['cadeau kopen volgende week dinsdag', { title: 'Cadeau kopen', date: '2027-01-19' }],
   ['btw #noordzij', { title: 'Btw', project: 'n' }],

@@ -1,6 +1,8 @@
 import { useRef, type ReactNode } from 'react';
-import { GRIJS, KLEUR, STATUS, type Task } from './model.ts';
-import { getData, setUi, useUi } from './store.ts';
+import { GRIJS, KLEUR, minuten, STATUS, type Task } from './model.ts';
+import { getData, setUi, useData, useUi } from './store.ts';
+import { Lijst } from './Kies.tsx';
+import { duur } from './dates.ts';
 import { burst, pop, Thumb } from './motion.tsx';
 export { Thumb };
 
@@ -33,23 +35,34 @@ export const Tick = () => <svg width="12" height="12" viewBox="0 0 12 12" fill="
 export const Box = ({ on, label, onClick, c = 'var(--ink)' }: { on: boolean; label: string; onClick: () => void; c?: string }) => <button className={`bx ${on ? 'v' : ''}`} role="checkbox" aria-checked={on} aria-label={label} onClick={e => { e.stopPropagation(); pop(e.currentTarget); if (!on) burst(e.currentTarget, c); onClick(); }}><Tick /></button>;
 
 export const Dur = ({ t }: { t: Pick<Task, 'dur' | 'spent' | 'status'> }) => {
-  if (t.dur > 6) return <span className="dur num">{t.dur / 2} u</span>;
+  if (t.dur > 6 || t.dur % 1) return <span className="dur num">{duur(minuten(t))}</span>;
   const done = t.status === 4 ? t.dur : Math.floor(t.spent / 1800);
   return <span className="dur" title={`${t.dur} × 30 min`}>{Array.from({ length: t.dur }, (_, i) => <u key={i} className={done && i >= done ? 'o' : ''} />)}</span>;
 };
 // Elke kleur heeft een lichte en een donkere vorm; de browser kiest.
 const PAINT = KLEUR.map(([c, bg, fg]) => [`light-dark(${c}, color-mix(in oklab, ${c} 88%, #fff))`, `light-dark(${bg}, color-mix(in oklab, ${c} 27%, #1d1e21))`, `light-dark(${fg}, color-mix(in oklab, ${c} 38%, #fff))`]);
 export const paint = (i: number) => { const [c, bg, fg] = PAINT[i] ?? PAINT[GRIJS]; return { '--c': c, '--bg': bg, '--fg': fg } as React.CSSProperties; };
-export const kleur = (pid: string | null, d = getData()) => PAINT[d.pr.get(pid ?? '')?.color ?? GRIJS] ?? PAINT[GRIJS];
-export const tint = (pid: string | null) => paint(getData().pr.get(pid ?? '')?.color ?? GRIJS);
-export const Sq = ({ p }: { p: string | null }) => <i className="sq" style={{ background: kleur(p)[0] }} />;
+/** Een project-id, of iets met een project en een categorie. */
+type Plek = string | null | { project: string | null; area?: string };
+const nr = (x: Plek, d = getData()) => { const o = x && typeof x === 'object' ? x : { project: x as string | null, area: undefined }; return d.pr.get(o.project ?? '')?.color ?? d.cat.get(o.area ?? '')?.color ?? GRIJS; };
+export const kleur = (x: Plek) => PAINT[nr(x)] ?? PAINT[GRIJS];
+export const tint = (x: Plek) => paint(nr(x));
+/** Hoe heet de plek waar dit bij hoort? */
+export const plek = (x: { project: string | null; area?: string }, d = getData()) => d.pr.get(x.project ?? '')?.name || d.cat.get(x.area ?? '')?.name || 'Geen project';
+/** Een vierkantje voor een project, een rondje voor een categorie. */
+export const Sq = ({ p }: { p: Plek }) => <i className={`sq ${p && typeof p === 'object' && p.area && !getData().pr.has(p.project ?? '') ? 'rond' : ''}`} style={{ background: kleur(p)[0] }} />;
 export const Seg = <T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) =>
   <div className="seg" role="group" aria-label={label}>{options.map(([v, l]) => <button key={v} aria-pressed={v === value} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>{l}</button>)}<Thumb /></div>;
-export const AreaSeg = () => { const { area } = useUi(); return <Seg label="Werk of privé" value={area} options={[['alles', 'Alles'], ['werk', 'Werk'], ['prive', 'Privé']]} onChange={v => setUi({ area: v })} />; };
+export const AreaSeg = () => {
+  const { area } = useUi(), { cats } = useData(), opts: [string, string][] = [['alles', 'Alles'], ...cats.map(c => [c.id, c.name] as [string, string])];
+  return opts.length <= 3 ? <Seg label="Categorie" value={area} options={opts} onChange={v => setUi({ area: v })} />
+    : <Lijst label="Categorie bekijken" cls="filter" value={area} options={opts.map(([v, l]) => [v, v === 'alles' ? 'Alles' : <><Sq p={{ project: null, area: v }} /><span className="el">{l}</span></>] as [string, ReactNode])} onChange={v => setUi({ area: v })} />;
+};
+const catName = (id: string) => getData().cat.get(id)?.name;
 /** Eén knop met de keuzes erachter, voor kleine schermen. */
 export const Menu = ({ children }: { children: ReactNode }) => {
   const { area } = useUi(), pan = useRef<HTMLDivElement>(null);
-  return <><button className={`btn ic men ${area === 'alles' ? '' : 'aan'}`} popoverTarget="men" aria-label="Weergave en filter">{area !== 'alles' && (area === 'werk' ? 'Werk' : 'Privé')}<I n="filter" s={19} /></button>
+  return <><button className={`btn ic men ${area === 'alles' ? '' : 'aan'}`} popoverTarget="men" aria-label="Weergave en filter">{area !== 'alles' && catName(area)}<I n="filter" s={19} /></button>
     <div id="men" popover="auto" ref={pan} className="menu" onClick={e => { if ((e.target as HTMLElement).closest('.seg button')) setTimeout(() => pan.current?.hidePopover(), 200); }}>{children}</div></>;
 };
 /** Lege bak: een blokje dat op zijn plek valt. */

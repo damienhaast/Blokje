@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { addDays, cap, diff, dow, dt, duur, hm, kort, nowMin, today } from './dates.ts';
-import { freeSlot, KLAAR, STATUS, uid, type Check, type Note, type Repeat, type Task } from './model.ts';
+import { freeSlot, KLAAR, minuten, STATUS, uid, type Check, type Note, type Repeat, type Task } from './model.ts';
 import { addTask, closeItem, del, getData, remove, save, setTask, startFocus, stopFocus, toast, useData, useFocus, useUi } from './store.ts';
 import { repeatText } from './Quick.tsx';
-import { Datum, Lijst, ProjectKeuze, Tijd } from './Kies.tsx';
-import { Box, I, kleur, Pie, Sq, tint } from './ui.tsx';
+import { CatKeuze, Datum, Lijst, ProjectKeuze, Tijd } from './Kies.tsx';
+import { Box, I, kleur, Pie, tint } from './ui.tsx';
 import { burst, pop, usePresence } from './motion.tsx';
 
 export const useElapsed = () => {
@@ -42,39 +42,43 @@ const REPEATS: [string, string, (t: Task) => Repeat | null][] = [
 ];
 const repKey = (r: Repeat | null) => !r ? '' : r.unit === 'week' ? r.n === 1 ? 'week' : r.n === 2 ? 'week2' : 'eigen' : r.n === 1 ? r.unit : 'eigen';
 
+/** Alles is al bewaard tijdens het typen; dit sluit het blokje en laat dat weten. */
+const opslaan = (title: string) => { closeItem(); if (title.trim()) toast('Opgeslagen'); };
 const TaskPage = ({ t }: { t: Task }) => {
   const d = useData(), el = useElapsed(), set = (p: Partial<Task>) => setTask(t.id, p), running = el?.id === t.id, total = t.spent + (running ? el.sec : 0);
 
   return <>
-    <div className="dh"><Sq p={t.project} /><ProjectKeuze value={t.project} projects={d.projects} onChange={project => set({ project })} /><div className="sp" />
+    <div className="dh"><span className="mut">Blokje</span>{total > 0 && <span className="mut num">{running ? klok(total) : duur(Math.max(1, total / 60))} gewerkt</span>}<div className="sp" />
+      {t.status !== KLAAR && <button className={`ib ${running ? 'loopt' : ''}`} aria-label={running ? 'Timer pauzeren' : 'Timer starten'} title={running ? 'Pauzeer de timer' : 'Start de timer'} onClick={() => running ? stopFocus() : startFocus(t.id)}><I n={running ? 'pause' : 'play'} s={17} /></button>}
       <button className="ib" aria-label="Blokje verwijderen" title="Verwijderen" onClick={() => { closeItem(); del(t.id); }}><I n="bin" /></button><button className="ib" aria-label="Sluiten" onClick={closeItem}><I n="x" /></button></div>
     <div className="scroll">
-      <Grow value={t.title} onChange={v => set({ title: v.replace(/\n/g, '') })} className="titel" placeholder="Naam van je blokje" aria-label="Naam" autoFocus={!t.title} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-      <div className="st" role="group" aria-label="Status">{STATUS.map((s, k) => <button key={s} aria-pressed={t.status === k} className={`pill ${t.status === k ? `s${k}` : 'off'}`} onClick={e => { pop(e.currentTarget); if (k === KLAAR && t.status !== KLAAR) burst(e.currentTarget, kleur(t.project)[0]); set({ status: k }); }}><Pie k={k} />{s}</button>)}</div>
-      <div className="pp"><span>Datum</span><div className="row"><Datum label="Datum" value={t.date} onChange={v => set(v ? { date: v, end: t.end && t.date ? addDays(v, diff(t.date, t.end)) : null } : { date: null, start: null, end: null, repeat: null })} />{t.date ? <button className="ib" aria-label="Datum wissen" onClick={() => set({ date: null, start: null, end: null, repeat: null })}><I n="x" s={14} /></button> : <button className="btn" onClick={() => planIn(t)}><I n="spark" s={15} />Eerste vrije plek</button>}</div>
-        {t.date && <><span>Tijd</span><div className="row"><Tijd label="Begintijd" value={t.start} near={Math.max(d.settings.dayStart, t.date === today() ? nowMin() : 0)} onChange={start => set({ start })} />{t.start != null ? <><span className="mut">tot {hm(Math.min(1440, t.start + t.dur * 30) % 1440)}</span><button className="ib" aria-label="Tijd wissen" onClick={() => set({ start: null })}><I n="x" s={14} /></button></> : null}</div></>}
+      <Grow value={t.title} onChange={v => set({ title: v.replace(/\n/g, '') })} className="titel" spellCheck={false} placeholder="Naam van je blokje" aria-label="Naam" autoFocus={!t.title} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+      <div className="st" role="group" aria-label="Status">{STATUS.map((s, k) => <button key={s} aria-pressed={t.status === k} className={`pill ${t.status === k ? `s${k}` : 'off'}`} onClick={e => { pop(e.currentTarget); if (k === KLAAR && t.status !== KLAAR) burst(e.currentTarget, kleur(t)[0]); set({ status: k }); }}><Pie k={k} />{s}</button>)}</div>
+      <div className="pp"><span>Categorie</span><CatKeuze value={t.area} onChange={area => set({ area, project: d.pr.get(t.project ?? '')?.area === area ? t.project : null })} />
+        <span>Project</span><ProjectKeuze cls="" value={t.project} onChange={project => set({ project })} />
+        <span>Datum</span><div className="row"><Datum label="Datum" value={t.date} onChange={v => set(v ? { date: v, end: t.end && t.date ? addDays(v, diff(t.date, t.end)) : null } : { date: null, start: null, end: null, repeat: null })} />{t.date ? <button className="ib" aria-label="Datum wissen" onClick={() => set({ date: null, start: null, end: null, repeat: null })}><I n="x" s={14} /></button> : <button className="btn" onClick={() => planIn(t)}><I n="spark" s={15} />Eerste vrije plek</button>}</div>
+        {t.date && <><span>Tijd</span><div className="row"><Tijd label="Begintijd" value={t.start} near={Math.max(d.settings.dayStart, t.date === today() ? nowMin() : 0)} onChange={start => set({ start })} />{t.start != null ? <><span className="mut">tot</span><Tijd label="Eindtijd" value={Math.min(1440, t.start + minuten(t))} valid={v => (v || 1440) > t.start!} hint={`Kies een tijd na ${hm(t.start)}.`} onChange={v => set({ dur: ((v || 1440) - t.start!) / 30 })} /><button className="ib" aria-label="Tijd wissen" onClick={() => set({ start: null })}><I n="x" s={14} /></button></> : null}</div></>}
         {t.date && t.start == null && <><span>Tot en met</span><Datum label="Einddatum" min={t.date} value={t.end} empty="Eén dag" none="Eén dag" onChange={end => set({ end })} /></>}
-        <span>Duur</span><div className="row"><button className="ib rand" aria-label="Korter" disabled={t.dur <= 1} onClick={() => set({ dur: t.dur - 1 })}>−</button><b className="num duur">{duur(t.dur * 30)}</b><button className="ib rand" aria-label="Langer" disabled={t.dur >= 48} onClick={() => set({ dur: t.dur + 1 })}>+</button></div>
+        <span>Duur</span><div className="row"><button className="ib rand" aria-label="Korter" disabled={minuten(t) <= 15} onClick={() => set({ dur: (Math.ceil(minuten(t) / 15) - 1) / 2 })}>−</button><b className="num duur">{duur(minuten(t))}</b><button className="ib rand" aria-label="Langer" disabled={minuten(t) >= 1440 - (t.start ?? 0)} onClick={() => set({ dur: (Math.floor(minuten(t) / 15) + 1) / 2 })}>+</button></div>
         <span>Deadline</span><Datum label="Deadline" value={t.deadline} empty="Geen" none="Geen deadline" onChange={deadline => set({ deadline })} />
         {t.date && <><span>Herhalen</span><Lijst label="Herhalen" value={repKey(t.repeat)} options={[...(repKey(t.repeat) === 'eigen' ? [['eigen', cap(repeatText(t.repeat!))] as [string, string]] : []), ...REPEATS.map(r => [r[0], r[1]] as [string, string])]} onChange={v => { const r = REPEATS.find(x => x[0] === v); if (r) set({ repeat: r[2](t) }); }} /></>}
         {t.repeat?.unit === 'week' && <><span /><div className="wd" role="group" aria-label="Dagen">{[1, 2, 3, 4, 5, 6, 0].map(x => { const on = t.repeat!.days?.includes(x) ?? false; return <button key={x} aria-pressed={on} className={on ? 'on' : ''} onClick={() => { const days = on ? t.repeat!.days!.filter(y => y !== x) : [...(t.repeat!.days ?? []), x]; if (days.length) set({ repeat: { ...t.repeat!, days } }); }}>{['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'][x]}</button>; })}</div></>}
         {t.start != null && <><span>Herinnering</span><Lijst<number | null> label="Herinnering" value={t.remind} options={[[null, 'Geen'], ...[...new Set([0, 5, 10, 15, 30, 60, 1440, ...(t.remind != null ? [t.remind] : [])])].sort((a, b) => a - b).map(m => [m, m === 0 ? 'Op tijd' : m === 1440 ? '1 dag ervoor' : m === 60 ? '1 uur ervoor' : `${m} min ervoor`] as [number, string])]} onChange={remind => set({ remind })} /></>}
       </div>
-      <Grow value={t.note} onChange={v => set({ note: v })} className="note" placeholder="Schrijf hier je notities" aria-label="Notities" />
+      <Grow value={t.note} onChange={v => set({ note: v })} className="note" placeholder="Notities" aria-label="Notities" />
       <Checks list={t.checks} onChange={checks => set({ checks })} />
     </div>
-    <div className="df">{total > 0 && <span className="mut num">{running ? klok(total) : duur(Math.max(1, total / 60))} gewerkt</span>}<div className="row">
-      {t.status !== KLAAR && <button className={`btn big ${running ? '' : 'k'}`} onClick={() => running ? stopFocus() : startFocus(t.id)}><I n={running ? 'pause' : 'play'} s={16} />{running ? 'Pauze' : 'Start'}</button>}
-      <button className={`btn big ${running || t.status === KLAAR ? 'k' : ''}`} onClick={e => { if (t.status === KLAAR) set({ status: 0 }); else { burst(e.currentTarget, kleur(t.project)[0]); set({ status: KLAAR }); closeItem(); toast('Klaar', () => setTask(t.id, { status: t.status })); } }}>{t.status === KLAAR ? 'Weer openen' : 'Klaar'}</button></div></div>
+    <div className="df"><button className="btn big k" onClick={() => opslaan(t.title)}>Opslaan</button></div>
   </>;
 };
 
 const NotePage = ({ n }: { n: Note }) => {
-  const d = useData(), set = (p: Partial<Note>) => save('note', { ...n, ...p } as Note);
-  return <><div className="dh"><Sq p={n.project} /><ProjectKeuze value={n.project} projects={d.projects} onChange={project => set({ project })} /><div className="sp" /><button className="ib" aria-label="Notitie verwijderen" onClick={() => { closeItem(); del(n.id, 'Notitie'); }}><I n="bin" /></button><button className="ib" aria-label="Sluiten" onClick={closeItem}><I n="x" /></button></div>
-    <div className="scroll"><Grow value={n.title} onChange={v => set({ title: v.replace(/\n/g, '') })} className="titel" placeholder="Titel" aria-label="Titel" autoFocus={!n.title} />
-      <Grow value={n.note} onChange={v => set({ note: v })} className="note groot" placeholder="Schrijf hier" aria-label="Tekst" /><Checks list={n.checks} onChange={checks => set({ checks })} /></div>
-    <div className="df"><button className="btn big" onClick={() => { const t = addTask({ title: n.title, note: n.note, checks: n.checks, project: n.project }); remove(n.id); closeItem(); toast(`${t.title || 'Notitie'} is nu een blokje`, () => { remove(t.id); save('note', n); }); }}><I n="task" s={16} />Maak er een blokje van</button></div></>;
+  const set = (p: Partial<Note>) => save('note', { ...n, ...p } as Note);
+  return <><div className="dh"><ProjectKeuze value={n.project} onChange={project => set({ project })} /><div className="sp" /><button className="ib" aria-label="Notitie verwijderen" onClick={() => { closeItem(); del(n.id, 'Notitie'); }}><I n="bin" /></button><button className="ib" aria-label="Sluiten" onClick={closeItem}><I n="x" /></button></div>
+    <div className="scroll"><Grow value={n.title} onChange={v => set({ title: v.replace(/\n/g, '') })} className="titel" spellCheck={false} placeholder="Titel" aria-label="Titel" autoFocus={!n.title} />
+      <Grow value={n.note} onChange={v => set({ note: v })} className="note groot" placeholder="Tekst" aria-label="Tekst" /><Checks list={n.checks} onChange={checks => set({ checks })} />
+      <button className="add" onClick={() => { const t = addTask({ title: n.title, note: n.note, checks: n.checks, project: n.project }); remove(n.id); closeItem(); toast(`${t.title || 'Notitie'} is nu een blokje`, () => { remove(t.id); save('note', n); }); }}><I n="task" s={16} />Maak er een blokje van</button></div>
+    <div className="df"><button className="btn big k" onClick={() => opslaan(n.title)}>Opslaan</button></div></>;
 };
 
 export const Detail = () => {
@@ -85,7 +89,7 @@ export const Detail = () => {
   const [shown, leaving] = usePresence(t || n ? { t, n } : null);
   if (!shown) return null;
   const st = shown.t, sn = shown.n;
-  return <><div className={`scrim ${leaving ? 'uit' : ''}`} onClick={closeItem} /><div className={`paneel ${leaving ? 'uit' : ''}`} inert={leaving}><aside className="detail" ref={panel} aria-label="Open blokje" style={st ? tint(st.project) : undefined}>
+  return <><div className={`scrim ${leaving ? 'uit' : ''}`} onClick={closeItem} /><div className={`paneel ${leaving ? 'uit' : ''}`} inert={leaving}><aside className="detail" ref={panel} aria-label="Open blokje" style={st ? tint(st) : undefined}>
     <div className="grabber" onTouchStart={e => { drag.current = e.touches[0].clientY; }} onTouchMove={e => { panel.current!.style.transition = 'none'; panel.current!.style.transform = `translateY(${Math.max(0, e.touches[0].clientY - drag.current)}px)`; }} onTouchEnd={e => { const far = e.changedTouches[0].clientY - drag.current > 90; panel.current!.style.transition = ''; panel.current!.style.transform = ''; if (far) closeItem(); }} />
     {st ? <TaskPage key={st.id} t={st} /> : <NotePage key={sn!.id} n={sn!} />}</aside></div></>;
 };

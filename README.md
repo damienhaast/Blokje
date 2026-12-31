@@ -9,7 +9,8 @@ Blokje is een installeerbare webapp voor telefoon en pc. Je logt in met een pass
 ## Wat het kan
 
 - Agenda per dag, week en maand, met slepen, verlengen en meerdaagse banen
-- Taken met status, project, deadline, notities en checklists
+- Eigen categorieën met projecten eronder
+- Taken met status, categorie, project, deadline, notities en checklists, op de minuut in te plannen
 - Gewone taal: `hardlopen elke ma en do om 18:00`
 - Herhalen, herinneringen, focustimer, gewoontes en weekterugblik
 - Taken onder elkaar of naast elkaar in kolommen, met slepen

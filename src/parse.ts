@@ -83,7 +83,7 @@ export function parse(text: string, today: string, now: number, projects: P[] = 
     if (!exact && h < 12 && (part === 'avond' || (part !== 'ochtend' && h < 7))) h += 12;
     return h * 60 + m;
   };
-  const setDur = (min: number) => { out.dur = Math.max(1, Math.ceil(min / 30)); };
+  const setDur = (min: number) => { out.dur = Math.max(1, Math.round(min)) / 30; };
   take('(\\d+)\\s*(?:min|minuten|minuutjes)', m => setDur(+m[1]))
     || take('anderhalf\\s+uur', () => setDur(90))
     || take('(?:een\\s+)?half\\s*uur(?:tje)?', () => setDur(30))

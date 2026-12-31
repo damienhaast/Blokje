@@ -45,7 +45,7 @@ const enter = async ({ token, account }: { token: string; account: Account | nul
   const last = await getMeta<Account>('account');
   if (last && last.id !== account?.id) {
     if (unsent() && !await vraag({ title: 'Niet bewaard werk weggooien?', text: `Op dit apparaat staat nog werk van ${last.name} dat niet is bewaard.`, yes: 'Weggooien', red: true })) throw new Error(`Log eerst in als ${last.name} om het te bewaren.`);
-    await wipe(isNew);
+    await wipe();
   } else if (!isNew) dropEmptySeed();
   await setMeta('account', account ?? undefined); set({ account });
   await use(token);
@@ -80,7 +80,7 @@ export const accountInfo = async () => { const r = await call('account') as { ac
 export const unsent = () => dirtyRecs(1).length > 0;
 export const deleteAccount = async () => {
   await call('account', 'DELETE'); localStorage.removeItem('meldingen');
-  await setMeta('token', undefined); await setMeta('cursor', undefined); await setMeta('account', undefined); await wipe(true);
+  await setMeta('token', undefined); await setMeta('cursor', undefined); await setMeta('account', undefined); await wipe();
   set({ token: null, account: null, status: 'uit', push: false });
 };
 export const pairCode = (): Promise<{ code: string; expires: number }> => call('pair', 'POST', {});

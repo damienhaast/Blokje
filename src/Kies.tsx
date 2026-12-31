@@ -1,7 +1,6 @@
-import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { addDays, addMonths, cap, dag, diff, DK, dt, hm, kort, MAANDEN, monday, range, today } from './dates.ts';
-import type { Project } from './model.ts';
 import { useData } from './store.ts';
 import { I, Sq } from './ui.tsx';
 
@@ -33,9 +32,15 @@ type Opt<T> = [T, ReactNode, string?];
 export const Lijst = <T extends string | number | null>({ value, options, onChange, label, text, cls }: { value: T; options: Opt<T>[]; onChange: (v: T) => void; label: string; text?: ReactNode; cls?: string }) =>
   <Pop label={label} cls={cls} w={240} h={Math.min(380, options.length * 40 + 60)} text={<><span className="el">{text ?? options.find(o => o[0] === value)?.[1]}</span><I n="down" s={15} /></>}>{close => <Rol><div className="keuzes" data-rij={1} role="listbox" aria-label={label}>{options.map(([v, l, group], i) =>
     <span key={String(v)}>{group && options[i - 1]?.[2] !== group && <small className="mut">{group}</small>}<button type="button" role="option" aria-selected={v === value} data-start={v === value ? '' : undefined} onClick={() => { onChange(v); close(); }}>{l}<div className="sp" />{v === value && <I n="ok" s={16} />}</button></span>)}</div></Rol>}</Pop>;
-export const ProjectKeuze = ({ value, onChange, projects }: { value: string | null; onChange: (v: string | null) => void; projects: Project[] }) =>
-  <Lijst<string | null> label="Project" cls="quiet" value={projects.some(p => p.id === value) ? value : null} onChange={onChange} text={projects.find(p => p.id === value)?.name ?? 'Geen project'}
-    options={[[null, <><Sq p={null} />Geen project</>], ...(['werk', 'prive'] as const).flatMap(a => projects.filter(p => p.area === a).map(p => [p.id, <><Sq p={p.id} /><span className="el">{p.name || 'Naamloos'}</span></>, a === 'werk' ? 'Werk' : 'Privé'] as Opt<string | null>))]} />;
+export const ProjectKeuze = ({ value, onChange, cls = 'quiet' }: { value: string | null; onChange: (v: string | null) => void; cls?: string }) => {
+  const { projects, cats, pr } = useData(), p = pr.get(value ?? '');
+  return <Lijst<string | null> label="Project" cls={`${cls} ${p ? '' : 'leeg'}`} value={p ? p.id : null} onChange={onChange} text={p ? <><Sq p={p.id} />{p.name || 'Naamloos'}</> : 'Geen project'}
+    options={[[null, 'Geen project'], ...cats.flatMap(c => projects.filter(x => x.area === c.id).map(x => [x.id, <><Sq p={x.id} /><span className="el">{x.name || 'Naamloos'}</span></>, c.name] as Opt<string | null>))]} />;
+};
+export const CatKeuze = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => {
+  const { cats, cat } = useData(), dot = (id: string, name: string) => <><Sq p={{ project: null, area: id }} /><span className="el">{name}</span></>;
+  return <Lijst label="Categorie" value={value} text={cat.has(value) ? dot(value, cat.get(value)!.name) : 'Kies'} options={cats.map(c => [c.id, dot(c.id, c.name)] as Opt<string>)} onChange={onChange} />;
+};
 
 /** Scrolt meteen naar wat gekozen is. */
 const Rol = ({ children }: { children: ReactNode }) => {
@@ -57,12 +62,29 @@ const Kalender = ({ value, onChange, min, none }: { value: string | null; onChan
 };
 
 const leesTijd = (s: string) => { const m = s.trim().match(/^(\d{1,2})(?:[:.u ]?(\d{2}))?u?$/); if (!m) return null; const v = +m[1] * 60 + +(m[2] ?? 0); return +m[1] < 24 && +(m[2] ?? 0) < 60 ? v : null; };
-export const Tijd = ({ value, onChange, label, from = 0, to = 1439, step = 15, near = 540 }: { value: number | null; onChange: (v: number | null) => void; label: string; from?: number; to?: number; step?: number; near?: number }) =>
-  <Pop label={label} w={264} h={340} cls={value == null ? 'leeg' : 'num'} text={value == null ? 'Hele dag' : hm(value)}>{close => <Klok value={value} from={from} to={to} step={step} near={near} onChange={v => { onChange(v); close(); }} />}</Pop>;
-const Klok = ({ value, onChange, from, to, step, near }: { value: number | null; onChange: (v: number) => void; from: number; to: number; step: number; near: number }) => {
-  const [q, setQ] = useState(value == null ? '' : hm(value)), v = leesTijd(q), ok = v != null && v >= from && v <= to && v % (step === 30 ? 30 : 1) === 0, start = Math.round((value ?? near) / step) * step;
-  return <div className="klok"><form className="row" onSubmit={e => { e.preventDefault(); if (ok) onChange(v); }}><input value={q} onChange={e => setQ(e.target.value)} onFocus={e => e.target.select()} inputMode="numeric" placeholder="Bijvoorbeeld 9:40" aria-label="Typ een tijd" autoComplete="off" maxLength={5} /><button className="btn sm k" disabled={!ok}>Kies</button></form>
-    <Rol><div className="tijden" data-rij={60 / step} style={{ gridTemplateColumns: `repeat(${60 / step},1fr)` }}>{Array.from({ length: 1440 / step }, (_, i) => i * step).map(x => <button type="button" key={x} disabled={x < from || x > to} aria-pressed={x === value} className={x === value ? 'on' : ''} data-start={x === start ? '' : undefined} onClick={() => onChange(x)}>{hm(x)}</button>)}</div></Rol></div>;
+type TijdP = { value: number | null; onChange: (v: number) => void; label: string; near?: number; valid?: (v: number) => boolean; hint?: string };
+export const Tijd = ({ value, label, ...p }: TijdP) =>
+  <Pop label={label} w={264} h={330} cls={value == null ? 'leeg' : 'num'} text={value == null ? 'Hele dag' : hm(value % 1440)}>{close => <Klok value={value} label={label} {...p} close={close} />}</Pop>;
+const RIJ = 40;
+/** Een draaiwiel: veeg, scrol, tik of gebruik de pijltjes. */
+const Wiel = ({ n, value, onChange, label, start }: { n: number; value: number; onChange: (v: number) => void; label: string; start?: boolean }) => {
+  const r = useRef<HTMLDivElement>(null), rust = useRef(0), nu = useRef(value), zelf = useRef(false); nu.current = value;
+  const naar = (i: number, smooth = true) => r.current?.scrollTo({ top: Math.max(0, Math.min(n - 1, i)) * RIJ, behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' });
+  useLayoutEffect(() => { const e = r.current!; if (Math.round(e.scrollTop / RIJ) !== value && !zelf.current) naar(value, false); zelf.current = false; }, [value]);
+  // Zolang het paneel nog dicht is kan er niet gescrold worden: zet het wiel goed zodra het zichtbaar is.
+  useEffect(() => { const o = new ResizeObserver(() => naar(nu.current, false)); o.observe(r.current!); return () => { o.disconnect(); clearTimeout(rust.current); }; }, []);
+  const lees = () => { clearTimeout(rust.current); rust.current = window.setTimeout(() => { const i = Math.max(0, Math.min(n - 1, Math.round((r.current?.scrollTop ?? 0) / RIJ))); if (i !== nu.current) { zelf.current = true; onChange(i); } }, 90); };
+  return <div ref={r} className="wiel" role="spinbutton" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={n - 1} aria-valuenow={value} data-start={start ? '' : undefined} onScroll={lees}
+    onKeyDown={e => { const s = { ArrowUp: -1, ArrowDown: 1, PageUp: -5, PageDown: 5 }[e.key]; if (s) { e.preventDefault(); e.stopPropagation(); onChange((value + s + n) % n); } }}>
+    {Array.from({ length: n }, (_, i) => <span key={i} className={i === value ? 'on' : ''} onClick={() => naar(i)}>{String(i).padStart(2, '0')}</span>)}</div>;
+};
+const Klok = ({ value, onChange, near = 540, valid = () => true, hint, close, label }: TijdP & { close: () => void }) => {
+  const [v, setV] = useState((value ?? Math.min(1435, Math.ceil(near / 5) * 5)) % 1440), [q, setQ] = useState<string | null>(null);
+  const typed = q == null ? v : leesTijd(q), ok = typed != null && valid(typed);
+  const kies = (x: number) => { setQ(null); setV(x); if (valid(x)) onChange(x); };
+  return <div className="klok"><form className="row" onSubmit={e => { e.preventDefault(); if (ok) { onChange(typed); close(); } }}><input value={q ?? hm(v)} onChange={e => { setQ(e.target.value); const x = leesTijd(e.target.value); if (x != null && e.target.value.replace(/\D/g, '').length === 4) kies(x); }} onFocus={e => e.target.select()} inputMode="numeric" aria-label={`${label} typen`} aria-invalid={!ok} autoComplete="off" maxLength={5} /><button className="btn sm k" disabled={!ok}>Klaar</button></form>
+    <div className="wielen"><Wiel n={24} label="Uur" value={Math.floor(v / 60)} onChange={h => kies(h * 60 + v % 60)} start /><b aria-hidden>:</b><Wiel n={60} label="Minuten" value={v % 60} onChange={m => kies(Math.floor(v / 60) * 60 + m)} /></div>
+    {!ok && hint && <p className="fout" role="alert">{hint}</p>}</div>;
 };
 
 // ---- Een vraag met ja of nee, in plaats van het venster van de browser

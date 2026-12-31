@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { addDays, addMonths, cap, dag, diff, DK, dow, dt, hm, MAANDEN, monday, nowMin, range, today } from './dates.ts';
-import { type Task, KLAAR, occurrences, progress, STATUS } from './model.ts';
-import { addTask, closeItem, getUi, openItem, setTask, setUi, useData, useUi, type Mode } from './store.ts';
+import { type Task, KLAAR, occurrences, progress, STATUS, minuten } from './model.ts';
+import { addTask, closeItem, getUi, openItem, setTask, setUi, useData, useUi, type Mode, standaard } from './store.ts';
 import { locate, setDrag, setLocator, startDrag, useDrag, type Spot } from './drag.ts';
 import { AreaSeg, I, kleur, Menu, Seg, tint } from './ui.tsx';
 import { carry, Slide, Thumb, useLeaving, usePresence } from './motion.tsx';
@@ -13,7 +13,7 @@ export const useSmall = () => { const q = '(max-width: 860px)'; const [s, set] =
 
 /** Pas een plek in de agenda toe op een taak. */
 export const place = (t: Task, s: Spot, grab = 0): Task => {
-  if (s.zone === 'uren') return { ...t, date: s.date, end: null, start: Math.max(0, Math.min(1440 - t.dur * 30, Math.round((s.min - grab) / 30) * 30)) };
+  if (s.zone === 'uren') return { ...t, date: s.date, end: null, start: Math.max(0, Math.min(1440 - minuten(t), Math.round((s.min - grab) / 30) * 30)) };
   const len = t.end && t.date ? diff(t.date, t.end) : 0;
   return { ...t, date: s.date, end: len ? addDays(s.date, len) : null, start: s.zone === 'banen' ? null : t.start };
 };
@@ -24,7 +24,7 @@ export const dragIn = (e: React.PointerEvent, t: Task) => {
   let p = t, card: ReturnType<typeof carry> | null = null;
   const x0 = e.clientX, y0 = e.clientY, id = CSS.escape(t.id);
   startDrag(e, {
-    onStart: () => { card = carry(t.title || 'Naamloos', tint(t.project) as Record<string, string>, x0, y0); },
+    onStart: () => { card = carry(t.title || 'Naamloos', tint(t) as Record<string, string>, x0, y0); },
     onMove: (x, y) => { const s = locate(x, y); p = s ? place(t, s) : t; setDrag({ task: p, soort: 'land' }); card?.move(x, y, !p.date ? '' : p.start != null ? hm(p.start) : cap(dag(p.date).split(' ')[0])); },
     onEnd: ok => {
       const done = ok && p.date; if (done) commit(t, p); setDrag(null);
@@ -71,10 +71,10 @@ const useVisible = (from: string, to: string) => {
 type Spotted = { e: Ev; col: number; cols: number; day: number };
 const evKey = (e: Ev) => e.virt ? e.t.id + e.date : e.t.id;
 const EvBlock = ({ e, col, cols, day, n, sel, out, drag }: Spotted & { n: number; sel: boolean; out: boolean; drag: string }) => {
-  const { t } = e, h = t.dur * 30, pr = progress(t);
-  return <div role="button" tabIndex={0} inert={out} className={`ev ${out ? 'uit' : ''} ${drag} ${e.virt ? 'virt' : ''} ${t.status === KLAAR ? 'klaar' : ''} ${sel ? 'sel' : ''} ${h <= 30 ? 'mini' : ''}`} data-id={t.id}
+  const { t } = e, h = minuten(t), pr = progress(t);
+  return <div role="button" tabIndex={0} inert={out} className={`ev ${out ? 'uit' : ''} ${drag} ${e.virt ? 'virt' : ''} ${t.status === KLAAR ? 'klaar' : ''} ${sel ? 'sel' : ''} ${h <= 30 ? 'mini' : ''} ${h < 25 ? 'kort' : ''}`} data-id={t.id}
     aria-label={`${t.title || 'Naamloos'}, ${dag(e.date)} ${hm(t.start!)} tot ${hm(t.start! + h)}, ${STATUS[t.status]}`}
-    style={{ ...tint(t.project), top: t.start! / 60 * H + 1, height: h / 60 * H - 3, left: `calc(${(day + col / cols) / n * 100}% + 3px)`, width: `calc(${100 / cols / n}% - 6px)` }}
+    style={{ ...tint(t), top: t.start! / 60 * H + 1, height: Math.max(17, h / 60 * H - 3), left: `calc(${(day + col / cols) / n * 100}% + 3px)`, width: `calc(${100 / cols / n}% - 6px)` }}
     onPointerDown={ev => e.virt ? startDrag(ev, { onMove() {}, onEnd() {}, onClick: () => openItem(t.id) }) : dragMove(ev, t)}
     onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openItem(t.id); } }}>
     <div className="ci"><b>{t.title || 'Naamloos'}</b>{h > 30 && <span>{hm(t.start!)}<em> tot {hm(t.start! + h)}</em></span>}</div>
@@ -89,7 +89,7 @@ const columns = (evs: Ev[]) => {
   let group: typeof out = [], ends: number[] = [], until = -1;
   const flush = () => { group.forEach(g => { g.cols = ends.length; }); out.push(...group); group = []; ends = []; };
   for (const e of s) {
-    const a = e.t.start!, b = a + e.t.dur * 30;
+    const a = e.t.start!, b = a + Math.max(20, minuten(e.t));
     if (a >= until) { flush(); until = -1; }
     let c = ends.findIndex(x => x <= a); if (c < 0) c = ends.length;
     ends[c] = b; until = Math.max(until, b); group.push({ e, col: c, cols: 1 });
@@ -114,7 +114,7 @@ const Bars = ({ list, n }: { list: ReturnType<typeof lanes>; n: number }) => {
   const { open } = useUi(), dr = useDrag(), items = useLeaving(list, s => evKey(s.e), 240);
   return <>{items.map(({ k, x: { e, a, b, row }, out }) => <div key={k} role="button" tabIndex={0} data-id={e.t.id} inert={out}
     className={`bar ${out ? 'uit' : ''} ${!e.virt && dr?.task.id === e.t.id ? dr.soort : ''} ${e.virt ? 'virt' : ''} ${e.t.status === KLAAR ? 'klaar' : ''} ${open === e.t.id ? 'sel' : ''}`} aria-label={`${e.t.title || 'Naamloos'}, ${dag(e.date)}${e.t.end ? ` tot en met ${dag(e.t.end)}` : ''}, ${STATUS[e.t.status]}`}
-    style={{ ...tint(e.t.project), top: row * 35, left: `calc(${a / n * 100}% + 3px)`, width: `calc(${(b - a + 1) / n * 100}% - 6px)` }}
+    style={{ ...tint(e.t), top: row * 35, left: `calc(${a / n * 100}% + 3px)`, width: `calc(${(b - a + 1) / n * 100}% - 6px)` }}
     onPointerDown={ev => e.virt ? startDrag(ev, { onMove() {}, onEnd() {}, onClick: () => openItem(e.t.id) }) : dragMove(ev, e.t)}
     onKeyDown={ev => { if (ev.key === 'Enter') openItem(e.t.id); }}>
     <i className="sq" style={{ background: 'var(--c)' }} /><span className="el">{e.t.title || 'Naamloos'}</span><span className="w">{STATUS[e.t.status]}</span>
@@ -145,7 +145,7 @@ export const DayGrid = ({ days, header = true }: { days: string[]; header?: bool
     return () => setLocator(null);
   }, [days.join()]);
 
-  const make = (o: Partial<Task>) => openItem(addTask({ project: getUi().project, area: getUi().area === 'werk' ? 'werk' : 'prive', ...o }).id);
+  const make = (o: Partial<Task>) => openItem(addTask({ project: getUi().project, area: standaard(), ...o }).id);
   const create = (e: React.PointerEvent) => {
     if (e.target !== e.currentTarget) return;
     const s = locate(e.clientX, e.clientY); if (!s) return;
@@ -195,8 +195,8 @@ const Month = ({ anchor }: { anchor: string }) => {
       const list = evs.filter(e => e.virt || !e.t.end ? e.date === d : e.t.date! <= d && e.t.end >= d).sort((a, b) => (a.t.start ?? -1) - (b.t.start ?? -1)), max = small ? 4 : 3;
       return <div key={d} data-date={d} className={`${d.slice(0, 7) !== first.slice(0, 7) ? 'uit' : ''}`}>
         <button className={`day ${d === t0 ? 'on' : ''}`} aria-label={`${dag(d)}, ${list.length} blokjes`} onClick={() => setUi({ mode: 'dag', anchor: d })}><b>{dt(d).getDate()}</b></button>
-        <div className={small ? 'dots' : ''}>{list.slice(0, max).map(e => small ? <i key={e.t.id} className="sq" style={{ background: kleur(e.t.project)[0] }} /> :
-          <div key={e.t.id} data-id={e.t.id} role="button" tabIndex={0} className={`chip ${dr?.task.id === e.t.id && !e.virt ? dr.soort : ''} ${e.virt ? 'virt' : ''} ${e.t.status === KLAAR ? 'klaar' : ''}`} style={tint(e.t.project)} onPointerDown={ev => e.virt ? startDrag(ev, { onMove() {}, onEnd() {}, onClick: () => openItem(e.t.id) }) : dragMove(ev, e.t)} onKeyDown={ev => { if (ev.key === 'Enter') openItem(e.t.id); }}>
+        <div className={small ? 'dots' : ''}>{list.slice(0, max).map(e => small ? <i key={e.t.id} className="sq" style={{ background: kleur(e.t)[0] }} /> :
+          <div key={e.t.id} data-id={e.t.id} role="button" tabIndex={0} className={`chip ${dr?.task.id === e.t.id && !e.virt ? dr.soort : ''} ${e.virt ? 'virt' : ''} ${e.t.status === KLAAR ? 'klaar' : ''}`} style={tint(e.t)} onPointerDown={ev => e.virt ? startDrag(ev, { onMove() {}, onEnd() {}, onClick: () => openItem(e.t.id) }) : dragMove(ev, e.t)} onKeyDown={ev => { if (ev.key === 'Enter') openItem(e.t.id); }}>
             <span className="el">{e.t.title || 'Naamloos'}</span>{e.t.start != null && <em>{hm(e.t.start)}</em>}</div>)}
           {!small && list.length > max && <button className="meer" onClick={() => setUi({ mode: 'dag', anchor: d })}>nog {list.length - max}</button>}</div>
       </div>;
@@ -209,7 +209,7 @@ const Strip = ({ anchor, n }: { anchor: string; n: number }) => {
   const days = range(from, 7), evs = useVisible(from, days[6]), bars = lanes(evs.filter(e => e.t.start == null), from, 7).filter(b => b.row < 3), t0 = today();
   return <div className="strip" onTouchStart={e => { swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }} onTouchEnd={e => { const s = swipe.current; if (!s) return; const dx = e.changedTouches[0].clientX - s.x; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.changedTouches[0].clientY - s.y)) setUi({ anchor: addDays(anchor, dx < 0 ? 7 : -7) }); }}>
     <Slide k={from}><div className="days">{days.map(d => <button key={d} aria-label={dag(d)} aria-pressed={d === anchor} className={`${d === anchor ? 'on' : d > anchor && d <= last ? 'mee' : ''} ${d === t0 ? 'nu' : ''}`} onClick={() => setUi({ anchor: d })}>{DK[dow(d)]}<b>{dt(d).getDate()}</b></button>)}<Thumb /></div>
-    <div className="thin" style={{ height: bars.length ? (Math.max(...bars.map(b => b.row)) + 1) * 13 : 0 }}>{bars.map(b => <i key={evKey(b.e)} style={{ background: kleur(b.e.t.project)[0], top: b.row * 13, left: `calc(${b.a / 7 * 100}% + 3px)`, width: `calc(${(b.b - b.a + 1) / 7 * 100}% - 6px)` }} />)}</div></Slide></div>;
+    <div className="thin" style={{ height: bars.length ? (Math.max(...bars.map(b => b.row)) + 1) * 13 : 0 }}>{bars.map(b => <i key={evKey(b.e)} style={{ background: kleur(b.e.t)[0], top: b.row * 13, left: `calc(${b.a / 7 * 100}% + 3px)`, width: `calc(${(b.b - b.a + 1) / 7 * 100}% - 6px)` }} />)}</div></Slide></div>;
 };
 
 export const step = (dir: 1 | -1) => { const { mode, anchor } = getUi(); setUi({ anchor: mode === 'dag' ? addDays(anchor, dir) : mode === 'week' ? addDays(anchor, 7 * dir) : addMonths(`${anchor.slice(0, 8)}01`, dir) }); };

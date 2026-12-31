@@ -1,6 +1,9 @@
 import { addDays, addMonths, diff, dow, today, nowMin, stamp } from './dates.ts';
 
-export type Area = 'werk' | 'prive';
+/** Het id van een categorie. 'werk' en 'prive' zijn er altijd vanaf het begin. */
+export type Area = string;
+export type Category = { id: string; name: string; color: number; order: number };
+export const CATS: Category[] = [{ id: 'werk', name: 'Werk', color: 3, order: -2 }, { id: 'prive', name: 'Privé', color: 4, order: -1 }];
 export type Repeat = { unit: 'dag' | 'werkdag' | 'week' | 'maand'; n: number; days?: number[]; dom?: number };
 export type Check = { id: string; t: string; d: boolean };
 export type Project = { id: string; name: string; color: number; area: Area; order: number };
@@ -21,6 +24,9 @@ export const KLEUR = [
   ['#7c4ddb', '#e9dffd', '#55299f'], ['#e5533d', '#ffe1da', '#99290f'], ['#3f9142', '#daf1db', '#22602a'], ['#7b808a', '#e8e9ec', '#44474e'],
 ] as const;
 export const GRIJS = 7;
+
+/** Duur in minuten. `dur` telt in halve uren en mag een breuk zijn. */
+export const minuten = (t: Pick<Task, 'dur'>) => Math.max(1, Math.round(t.dur * 30));
 
 export const uid = () => crypto.randomUUID();
 export const newTask = (o: Partial<Task> = {}): Task => ({
@@ -70,14 +76,14 @@ export const remindAt = (t: Task) => t.remind == null || !t.date || t.start == n
 
 /** Eerste vrije plek binnen de dagtijden. Werk komt niet in het weekend. */
 export const freeSlot = (tasks: Task[], t: Task, area: Area, s: Settings): { date: string; start: number } | null => {
-  const need = t.dur * 30;
+  const need = minuten(t);
   for (let i = 0; i < 28; i++) {
     const date = addDays(today(), i);
     if (area === 'werk' && [0, 6].includes(dow(date))) continue;
     const busy = tasks.filter(x => x.id !== t.id && x.start != null && (x.date === date || occurrences(x, date, date).length));
     const first = i ? s.dayStart : Math.max(s.dayStart, Math.ceil(nowMin() / 30) * 30);
     for (let m = first; m + need <= s.dayEnd; m += 30)
-      if (busy.every(b => b.start! + b.dur * 30 <= m || b.start! >= m + need)) return { date, start: m };
+      if (busy.every(b => b.start! + minuten(b) <= m || b.start! >= m + need)) return { date, start: m };
   }
   return null;
 };
