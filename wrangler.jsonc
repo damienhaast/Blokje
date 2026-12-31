@@ -6,7 +6,7 @@
   "assets": { "directory": "dist", "not_found_handling": "none", "run_worker_first": ["/api/*"] },
   "d1_databases": [{ "binding": "DB", "database_name": "blokje", "database_id": "2cec68ec-7343-4cb7-bae6-fb67252d8247", "migrations_dir": "migrations" }],
   "ratelimits": [
-    { "name": "STRICT", "namespace_id": "4101", "simple": { "limit": 8, "period": 60 } },
+    { "name": "STRICT", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } },
     { "name": "NORMAAL", "namespace_id": "4102", "simple": { "limit": 240, "period": 60 } }
   ],
   "triggers": { "crons": ["* * * * *"] },

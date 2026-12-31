@@ -5,10 +5,12 @@ import { today } from './dates.ts';
 import { Agenda, dragIn, step, useSmall } from './Agenda.tsx';
 import { Detail, klok, planIn, useElapsed } from './Detail.tsx';
 import { Quick } from './Quick.tsx';
-import { Gewoontes, Instellingen, Meer, newProject, Notities, Taken, Terugblik, Vandaag } from './pages.tsx';
+import { Gewoontes, Instellingen, Meer, Notities, Taken, Terugblik, Vandaag } from './pages.tsx';
 import { useDrag } from './drag.ts';
 import { Fold, Thumb, useFold, useLeaving, usePresence } from './motion.tsx';
 import { useSync } from './sync.ts';
+import { Welkom } from './Account.tsx';
+import { editProject, newProject, ProjectEdit } from './Project.tsx';
 import { AreaSeg, Dur, I, Logo, Planned, Sq, tint, type IconName } from './ui.tsx';
 
 const NAV: [View, IconName, string][] = [['vandaag', 'sun', 'Vandaag'], ['agenda', 'cal', 'Agenda'], ['taken', 'task', 'Taken'], ['notities', 'note', 'Notities']];
@@ -26,8 +28,8 @@ const Side = () => {
     <button className="nv zoek" onClick={() => setUi({ quick: 'zoek' })}><I n="search" s={16} />Zoek<em>Ctrl K</em></button>
     <AreaSeg />
     <div className="navs">{NAV.map(([v, i, l]) => nv(v, i, l, v === 'taken' ? open.length : 0))}{nv('gewoontes', 'flame', 'Gewoontes')}{nv('terugblik', 'chart', 'Terugblik')}<Thumb /></div>
-    <div className={`prj ${pShut ? 'dicht' : ''}`}><div className="sec"><button className="vk" aria-expanded={!pShut} onClick={foldP}>Projecten<I n="down" s={15} /></button><button className="ib" aria-label="Nieuw project" onClick={() => { if (pShut) foldP(); newProject('werk', d.projects.length); }}><I n="plus" s={15} /></button></div>
-      <div className="rol"><Fold shut={pShut}>{d.projects.map(p => { const n = open.filter(t => t.project === p.id).length; return <button key={p.id} className={`nv ${project === p.id ? 'on' : ''}`} onClick={() => go('taken', p.id)}><Sq p={p.id} /><span className="el">{p.name || 'Naamloos project'}</span>{n > 0 && <em key={n}>{n}</em>}</button>; })}<Thumb /></Fold></div></div>
+    <div className={`prj ${pShut ? 'dicht' : ''}`}><div className="sec"><button className="vk" aria-expanded={!pShut} onClick={foldP}>Projecten<I n="down" s={15} /></button><button className="ib" aria-label="Nieuw project" onClick={() => { if (pShut) foldP(); newProject(getUi().area === 'prive' ? 'prive' : 'werk'); }}><I n="plus" s={15} /></button></div>
+      <div className="rol"><Fold shut={pShut}>{d.projects.map(p => { const n = open.filter(t => t.project === p.id).length; return <div key={p.id} className="nvr"><button className={`nv ${project === p.id ? 'on' : ''}`} onClick={() => go('taken', p.id)} onDoubleClick={() => editProject(p)}><Sq p={p.id} /><span className="el">{p.name || 'Naamloos project'}</span>{n > 0 && <em key={n}>{n}</em>}</button><button className="ib" aria-label={`${p.name} aanpassen`} title="Aanpassen" onClick={() => editProject(p)}><I n="pen" s={15} /></button></div>; })}<Thumb /></Fold></div></div>
     <FocusPill />
     <div className="sec"><button className="vk" aria-expanded={!tShut} onClick={foldT}>Nog inplannen<I n="down" s={15} /></button><span key={tray.length}>{tray.length || ''}</span></div>
     <Fold shut={tShut}><div className="tray">{cards.length ? cards.map(({ k, x: t, out, fresh }) => <div key={k} data-id={t.id} inert={out} className={`it ${out ? 'rij-uit' : fresh ? 'rij-in' : ''} ${drag?.task.id === t.id ? 'weg' : ''}`} role="button" tabIndex={0} style={tint(t.project)} title="Sleep naar je agenda" onPointerDown={e => dragIn(e, t)} onKeyDown={e => { if (e.key === 'Enter') openItem(t.id); }}><i /><div><b className="el">{t.title || 'Naamloos'}</b><span className="mut el">{d.pr.get(t.project ?? '')?.name ?? 'Geen project'}</span></div><Dur t={t} /></div>) : <Planned />}</div></Fold>
@@ -35,8 +37,8 @@ const Side = () => {
 };
 
 const Mobile = () => {
-  const { view, tray: shown, open } = useUi(), [more, setMore] = useState(false), tray = useTray(), d = useData();
-  useEffect(() => setMore(false), [view, open]);
+  const { view, project, tray: shown, open } = useUi(), [more, setMore] = useState(false), tray = useTray(), d = useData();
+  useEffect(() => setMore(false), [view, open, project]);
   const [sheet, leaving] = usePresence(more ? 'meer' : shown ? 'bak' : null), cards = useLeaving(tray, t => t.id), close = () => { setMore(false); setUi({ tray: false }); };
   return <>
     {sheet && <><div className={`scrim ${leaving ? 'uit' : ''}`} onClick={close} /><div className={`sheet ${leaving ? 'uit' : ''}`} inert={leaving}>{sheet === 'meer' ? <Meer /> : <><div className="row"><h2>Nog inplannen</h2><div className="sp" /><button className="ib" aria-label="Sluiten" onClick={() => setUi({ tray: false })}><I n="x" /></button></div>{cards.map(({ k, x: t, out, fresh }) => <div className={`it ${out ? 'rij-uit' : fresh ? 'rij-in' : ''}`} inert={out} key={k} style={tint(t.project)}><i /><button className="tn" onClick={() => openItem(t.id)}><b className="el">{t.title || 'Naamloos'}</b><span className="mut">{d.pr.get(t.project ?? '')?.name ?? 'Geen project'}</span></button><button className="btn sm" onClick={() => planIn(t)}>Plan in</button></div>)}{!cards.length && <Planned />}</>}</div></>}
@@ -51,9 +53,13 @@ const Toast = () => {
 };
 
 export const App = () => {
-  const ui = useUi(), small = useSmall(), Page = PAGE[ui.view];
+  const ui = useUi(), small = useSmall(), Page = PAGE[ui.view], { token, account } = useSync(), [skip, setSkip] = useState(false);
+  useEffect(() => { const f = () => setSkip(false); addEventListener('welkom', f); return () => removeEventListener('welkom', f); }, []);
+  const gate = !(token && account) && !skip;
   useEffect(() => {
+    if (gate) return;
     const key = (e: KeyboardEvent) => {
+      if (getUi().edit) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setUi({ quick: 'zoek' }); return; }
       if (e.key === 'Escape' && !getUi().quick) { if ((e.target as HTMLElement).matches?.('input,textarea,select')) (e.target as HTMLElement).blur(); else closeItem(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey || getUi().quick || (e.target as HTMLElement).matches?.('input,textarea,select')) return;
@@ -61,6 +67,7 @@ export const App = () => {
       else if (getUi().view === 'agenda') { if (e.key === 't') setUi({ anchor: today() }); else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); else if (e.key === 'd') setUi({ mode: 'dag' }); else if (e.key === 'w') setUi({ mode: 'week' }); else if (e.key === 'm') setUi({ mode: 'maand' }); }
     };
     addEventListener('keydown', key); return () => removeEventListener('keydown', key);
-  }, []);
-  return <div className={`app ${ui.open ? 'met' : ''}`}>{!small && <Side />}<main><Page key={ui.view + (ui.project ?? '')} /></main><Detail />{small && <Mobile />}<Quick /><Toast /></div>;
+  }, [gate]);
+  if (gate) return <div className="app"><Welkom skip={() => setSkip(true)} /><Toast /></div>;
+  return <div className={`app ${ui.open ? 'met' : ''}`}>{!small && <Side />}<main><Page key={ui.view + (ui.project ?? '')} /></main><Detail />{small && <Mobile />}<Quick /><ProjectEdit /><Toast /></div>;
 };

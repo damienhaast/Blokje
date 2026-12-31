@@ -113,6 +113,13 @@ const seed = () => {
   const p = (name: string, color: number, area: Area, order: number) => ({ id: uid(), kind: 'project' as const, name, color, area, order });
   put([p('Werk', 0, 'werk', 0), p('Huis', 3, 'prive', 1), p('Sporten', 4, 'prive', 2)]);
 };
+/** Leegt dit apparaat, bijvoorbeeld als er iemand anders inlogt. */
+export const wipe = async (fresh: boolean) => {
+  recs.clear();
+  if (db) { const t = db.transaction('items', 'readwrite'); t.objectStore('items').clear(); await done(t); }
+  if (fresh) seed(); else emit();
+  channel?.postMessage(1);
+};
 export const reload = async () => { recs.clear(); for (const r of await all('items') as Rec[]) recs.set(r.id, r); emit(); };
 export const init = async () => {
   try {
@@ -132,12 +139,12 @@ export const dropEmptySeed = () => {
 export type View = 'agenda' | 'vandaag' | 'taken' | 'notities' | 'gewoontes' | 'terugblik' | 'instellingen';
 export const VIEWS: View[] = ['agenda', 'vandaag', 'taken', 'notities', 'gewoontes', 'terugblik', 'instellingen'];
 export type Mode = 'dag' | 'week' | 'maand';
-export type Ui = { view: View; mode: Mode; anchor: string; area: Area | 'alles'; project: string | null; open: string | null; quick: null | 'nieuw' | 'zoek'; tray: boolean; toast: null | { text: string; undo?: () => void } };
+export type Ui = { view: View; mode: Mode; anchor: string; area: Area | 'alles'; project: string | null; open: string | null; quick: null | 'nieuw' | 'zoek'; edit: null | { id?: string; area: Area }; tray: boolean; toast: null | { text: string; undo?: () => void } };
 const load = <T,>(k: string, d: T, ok: (v: unknown) => boolean): T => { try { const v = JSON.parse(localStorage.getItem(k) ?? 'null'); return ok(v) ? v : d; } catch { return d; } };
 const small = matchMedia('(max-width: 860px)').matches;
 let ui: Ui = {
   view: 'agenda', mode: load<Mode>('mode', small ? 'dag' : 'week', v => ['dag', 'week', 'maand'].includes(v as string)), anchor: today(),
-  area: load<Ui['area']>('area', 'alles', v => ['alles', 'werk', 'prive'].includes(v as string)), project: null, open: null, quick: null, tray: false, toast: null,
+  area: load<Ui['area']>('area', 'alles', v => ['alles', 'werk', 'prive'].includes(v as string)), project: null, open: null, quick: null, edit: null, tray: false, toast: null,
 };
 const uiSubs = new Set<() => void>();
 export const useUi = () => useSyncExternalStore(f => { uiSubs.add(f); return () => { uiSubs.delete(f); }; }, () => ui);
@@ -154,7 +161,7 @@ export const toast = (text: string, undo?: () => void) => { clearTimeout(timer);
 type H = { view: View; project: string | null; open: string | null };
 const snap = (): H => ({ view: ui.view, project: ui.project, open: ui.open });
 history.replaceState(snap(), '');
-addEventListener('popstate', e => { const s = e.state as H | null; if (s) setUi({ ...s, quick: null, tray: false }); });
+addEventListener('popstate', e => { const s = e.state as H | null; if (s) setUi({ ...s, quick: null, edit: null, tray: false }); });
 export const go = (view: View, project: string | null = null) => { setUi({ view, project, open: null, tray: false }); history.pushState(snap(), ''); };
 export const openItem = (id: string) => { const was = ui.open; if (was === id) return; setUi({ open: id, quick: null, tray: false }); if (was) history.replaceState(snap(), ''); else history.pushState(snap(), ''); };
 export const closeItem = () => { if (!ui.open) return; if ((history.state as H | null)?.open && history.length > 1) history.back(); else setUi({ open: null }); };

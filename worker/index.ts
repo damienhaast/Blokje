@@ -1,3 +1,5 @@
+import { readAnswer, usable, verify } from './passkey';
+
 type Incoming = { id: string; data: unknown; updated: number; deleted: 0 | 1; remind: number | null };
 type Session = { space: string; hash: string };
 
@@ -66,32 +68,97 @@ async function sync(req: Request, env: Env, s: Session) {
 }
 type Row = { id: string; data: string; updated: number; deleted: number; seq: number };
 
+type Account = { id: string; name: string };
+const text = (v: unknown, max = 4000) => typeof v === 'string' && v.length > 0 && v.length <= max ? v : null;
+const cleanName = (v: unknown) => { const n = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : ''; return n && n.length <= 40 ? n : null; };
+const newDevice = async (env: Env, space: string) => { const t = token(); await env.DB.prepare('INSERT INTO devices VALUES (?, ?, ?)').bind(await hash(t), space, Date.now()).run(); return t; };
+const accountOf = (env: Env, space: string) => env.DB.prepare('SELECT id, name FROM accounts WHERE space = ?').bind(space).first<Account>();
+/** Een uitdaging geldt één keer: hij wordt meteen weggehaald. */
+async function answer(req: Request, env: Env, b: Record<string, unknown>, kind: string) {
+  const c = text(b.clientData), a = text(b.authData); if (!c || !a) return null;
+  const r = await readAnswer(c, a, kind === 'login' ? 'webauthn.get' : 'webauthn.create', new URL(req.url)).catch(() => null); if (!r) return null;
+  const row = await env.DB.prepare('DELETE FROM challenges WHERE hash = ? AND kind = ? AND expires > ? RETURNING account').bind(await hash(r.challenge), kind, Date.now()).first<{ account: string | null }>();
+  return row && { counter: r.counter, account: row.account };
+}
+/** Account maken, inloggen en passkeys. Geeft null als het pad hier niet hoort. */
+async function account(req: Request, env: Env, path: string, s: Session | null): Promise<Response | null> {
+  if (path === 'begin' && req.method === 'POST') {
+    const kind = (await body(req))?.kind; if (kind !== 'new' && kind !== 'login' && kind !== 'add') return fail(400, 'Ongeldige gegevens');
+    const mine = kind === 'add' && s ? await accountOf(env, s.space) : null;
+    if (kind === 'add' && !mine) return fail(401, 'Log opnieuw in');
+    const challenge = token(), id = kind === 'new' ? crypto.randomUUID() : mine?.id ?? null;
+    const [, , keys] = await env.DB.batch<{ id: string }>([
+      env.DB.prepare('DELETE FROM challenges WHERE expires < ?').bind(Date.now()),
+      env.DB.prepare('INSERT INTO challenges VALUES (?, ?, ?, ?)').bind(await hash(challenge), kind, id, Date.now() + 10 * 60_000),
+      env.DB.prepare('SELECT id FROM passkeys WHERE account = ?').bind(mine?.id ?? ''),
+    ]);
+    return json({ challenge, account: id, keys: keys.results.map(k => k.id) });
+  }
+  if ((path === 'new' || path === 'add') && req.method === 'POST') {
+    const b = await body(req) ?? {}, id = text(b.id, 1400), spki = text(b.spki), alg = Number(b.alg), name = path === 'new' ? cleanName(b.name) : '';
+    if (name === null) return fail(400, 'Vul een naam in van hooguit 40 tekens');
+    if (!id || !spki || !await usable(spki, alg)) return fail(400, 'Dit apparaat wordt niet ondersteund');
+    const a = await answer(req, env, b, path); if (!a?.account) return fail(400, 'Dat lukte niet. Probeer het opnieuw.');
+    if (await env.DB.prepare('SELECT 1 FROM passkeys WHERE id = ?').bind(id).first()) return fail(409, 'Deze passkey is al in gebruik');
+    const now = Date.now(), key = env.DB.prepare('INSERT INTO passkeys VALUES (?, ?, ?, ?, ?, ?)').bind(id, a.account, spki, alg, a.counter, now);
+    if (path === 'add') {
+      if (!s || (await accountOf(env, s.space))?.id !== a.account) return fail(401, 'Log opnieuw in');
+      await key.run(); return json({ ok: true });
+    }
+    // Was dit apparaat al gekoppeld aan een ruimte zonder account, dan hoort die voortaan bij dit account.
+    const old = s && !await accountOf(env, s.space) ? s.space : null, space = old ?? crypto.randomUUID();
+    if (!old) {
+      const made = await env.DB.prepare('INSERT INTO spaces (id, created) SELECT ?1, ?2 WHERE (SELECT count(*) FROM spaces) < ?3').bind(space, now, Number(env.MAX_SPACES)).run();
+      if (!made.meta.changes) return fail(403, 'Er kunnen nu geen nieuwe accounts bij');
+    }
+    await env.DB.batch([env.DB.prepare('INSERT INTO accounts VALUES (?, ?, ?, ?)').bind(a.account, name, space, now), key]);
+    return json({ token: await newDevice(env, space), account: { id: a.account, name } });
+  }
+  if (path === 'login' && req.method === 'POST') {
+    const b = await body(req) ?? {}, id = text(b.id, 1400), sig = text(b.signature), a = await answer(req, env, b, 'login');
+    if (!id || !sig || !a) return fail(400, 'Inloggen lukte niet. Probeer het opnieuw.');
+    const k = await env.DB.prepare('SELECT p.spki, p.alg, p.counter, a.id, a.name, a.space FROM passkeys p JOIN accounts a ON a.id = p.account WHERE p.id = ?').bind(id).first<{ spki: string; alg: number; counter: number; id: string; name: string; space: string }>();
+    if (!k) return fail(404, 'Dit account bestaat niet meer');
+    const good = await verify(b.clientData as string, b.authData as string, sig, k).catch(() => false);
+    // Een teller die terugloopt wijst op een gekopieerde sleutel.
+    if (!good || ((a.counter || k.counter) && a.counter <= k.counter)) return fail(400, 'Inloggen lukte niet. Probeer het opnieuw.');
+    await env.DB.prepare('UPDATE passkeys SET counter = ? WHERE id = ?').bind(a.counter, id).run();
+    return json({ token: await newDevice(env, k.space), account: { id: k.id, name: k.name } });
+  }
+  if (path !== 'account') return null;
+  const mine = s && await accountOf(env, s.space); if (!s) return fail(401, 'Log opnieuw in');
+  if (req.method === 'GET') return json({ account: mine, keys: mine ? (await env.DB.prepare('SELECT count(*) n FROM passkeys WHERE account = ?').bind(mine.id).first<{ n: number }>())!.n : 0 });
+  if (!mine) return fail(404, 'Geen account');
+  if (req.method === 'POST') {
+    const name = cleanName((await body(req))?.name); if (!name) return fail(400, 'Vul een naam in van hooguit 40 tekens');
+    await env.DB.prepare('UPDATE accounts SET name = ? WHERE id = ?').bind(name, mine.id).run(); return json({ account: { id: mine.id, name } });
+  }
+  if (req.method === 'DELETE') {
+    await env.DB.batch([...['subs', 'pairs', 'devices', 'items'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space = ?`).bind(s.space)),
+      env.DB.prepare('DELETE FROM passkeys WHERE account = ?').bind(mine.id), env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(mine.id), env.DB.prepare('DELETE FROM spaces WHERE id = ?').bind(s.space)]);
+    return json({ ok: true });
+  }
+  return fail(404, 'Niet gevonden');
+}
+
 async function api(req: Request, env: Env, path: string): Promise<Response> {
   const ip = req.headers.get('cf-connecting-ip') ?? 'lokaal';
-  const strict = path === 'space' || path === 'join';
+  const strict = path === 'begin' || path === 'join';
   const { success } = await (strict ? env.STRICT : env.NORMAAL).limit({ key: `${strict ? path : 'api'}:${ip}` });
   if (!success) return fail(429, 'Even wachten, te veel pogingen');
 
   if (path === 'push-key' && req.method === 'GET') return json({ key: env.VAPID_PUBLIC });
 
-  if (path === 'space' && req.method === 'POST') {
-    const id = crypto.randomUUID(), t = token(), now = Date.now();
-    const made = await env.DB.prepare('INSERT INTO spaces (id, created) SELECT ?1, ?2 WHERE (SELECT count(*) FROM spaces) < ?3').bind(id, now, Number(env.MAX_SPACES)).run();
-    if (!made.meta.changes) return fail(403, 'Er kunnen geen nieuwe omgevingen meer bij');
-    await env.DB.prepare('INSERT INTO devices VALUES (?, ?, ?)').bind(await hash(t), id, now).run();
-    return json({ token: t });
-  }
   if (path === 'join' && req.method === 'POST') {
     const code = String((await body(req))?.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 8) return fail(400, 'Een code heeft acht tekens');
     const row = await env.DB.prepare('DELETE FROM pairs WHERE code_hash = ? AND expires > ? RETURNING space').bind(await hash(code), Date.now()).first<{ space: string }>();
     if (!row) return fail(404, 'Deze code klopt niet of is verlopen');
-    const t = token();
-    await env.DB.prepare('INSERT INTO devices VALUES (?, ?, ?)').bind(await hash(t), row.space, Date.now()).run();
-    return json({ token: t });
+    return json({ token: await newDevice(env, row.space), account: await accountOf(env, row.space) });
   }
 
-  const s = await session(req, env);
+  const s = await session(req, env), done = await account(req, env, path, s);
+  if (done) return done;
   if (!s) return fail(401, 'Dit apparaat is niet gekoppeld');
 
   if (path === 'sync' && req.method === 'POST') return sync(req, env, s);

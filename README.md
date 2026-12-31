@@ -4,7 +4,7 @@ Je taken en agenda in één week, voor werk en privé. Bovenaan loopt wat dagen 
 
 Open de app: https://blokje.damienhaast-dh.workers.dev
 
-Blokje is een installeerbare webapp voor telefoon en pc. Alles werkt zonder internet. Zet je synchronisatie aan, dan lopen je apparaten gelijk.
+Blokje is een installeerbare webapp voor telefoon en pc. Je logt in met een passkey, dus zonder wachtwoord. Daarna wordt alles bij je account bewaard en lopen je apparaten gelijk. Het werkt ook zonder internet.
 
 ## Wat het kan
 
@@ -12,6 +12,7 @@ Blokje is een installeerbare webapp voor telefoon en pc. Alles werkt zonder inte
 - Taken met status, project, deadline, notities en checklists
 - Gewone taal: `hardlopen elke ma en do om 18:00`
 - Herhalen, herinneringen, focustimer, gewoontes en weekterugblik
+- Licht, donker of automatisch
 - Back-up naar één bestand
 
 Sneltoetsen: `N` nieuw, `Ctrl K` zoeken, `T` vandaag, `D` `W` `M` weergave, pijltjes bladeren, `Esc` sluiten.
@@ -40,4 +41,4 @@ Online zetten: `npx wrangler secret put VAPID_JWK` (de waarde uit `.dev.vars`) e
 
 ## Privacy
 
-Er zijn geen accounts. Een apparaat krijgt een eigen sleutel, waarvan de server alleen een hash bewaart. Koppelen gaat met een code die tien minuten en één keer werkt. Je gegevens staan leesbaar in je eigen D1-database, niet versleuteld van begin tot eind.
+Van je account bewaart de server je naam en het openbare deel van je passkey. Geen e-mailadres, geen wachtwoord. Een apparaat krijgt een eigen sleutel, waarvan de server alleen een hash bewaart. Koppelen gaat met een code die tien minuten en één keer werkt. Je gegevens staan leesbaar in je eigen D1-database, niet versleuteld van begin tot eind. Verwijder je je account in Instellingen, dan verdwijnt alles van de server. Een passkey hoort bij het webadres: op een ander adres maak je een nieuw account.

@@ -1,5 +1,5 @@
 // Werkt zonder internet: de pagina eerst van het net, de rest uit de cache.
-const C = 'blokje-2';
+const C = 'blokje-3';
 // Vlak na een update kan een bestand nog ontbreken; bewaar nooit een foutpagina onder de naam van een bestand.
 const goed = r => r.ok && !(r.headers.get('content-type') ?? '').includes('text/html');
 const refs = html => [...new Set([...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map(m => m[1]))];
