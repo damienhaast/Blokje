@@ -1,0 +1,83 @@
+import { addDays, addMonths, diff, dow, today, nowMin, stamp } from './dates.ts';
+
+export type Area = 'werk' | 'prive';
+export type Repeat = { unit: 'dag' | 'werkdag' | 'week' | 'maand'; n: number; days?: number[]; dom?: number };
+export type Check = { id: string; t: string; d: boolean };
+export type Project = { id: string; name: string; color: number; area: Area; order: number };
+export type Task = {
+  id: string; title: string; project: string | null; area: Area; status: number;
+  date: string | null; start: number | null; dur: number; end: string | null; deadline: string | null;
+  repeat: Repeat | null; remind: number | null; note: string; checks: Check[]; spent: number; doneAt: number | null; created: number;
+};
+export type Note = { id: string; title: string; project: string | null; note: string; checks: Check[]; created: number };
+export type Habit = { id: string; name: string; days: Record<string, 1>; order: number };
+export type Settings = { id: 'settings'; dayStart: number; dayEnd: number };
+
+export const STATUS = ['Te doen', 'Bezig', 'Nakijken', 'Testen', 'Klaar'];
+export const KLAAR = 4;
+// [vol, zacht, tekst]
+export const KLEUR = [
+  ['#12a594', '#d2f2ec', '#0b5f55'], ['#d6409f', '#fde0f0', '#8f1f66'], ['#e09a00', '#fdecbc', '#7a4f00'], ['#3e63dd', '#dde6ff', '#2541a3'],
+  ['#7c4ddb', '#e9dffd', '#55299f'], ['#e5533d', '#ffe1da', '#99290f'], ['#3f9142', '#daf1db', '#22602a'], ['#7b808a', '#e8e9ec', '#44474e'],
+] as const;
+export const GRIJS = 7;
+
+export const uid = () => crypto.randomUUID();
+export const newTask = (o: Partial<Task> = {}): Task => ({
+  id: uid(), title: '', project: null, area: 'prive', status: 0, date: null, start: null, dur: 2, end: null, deadline: null,
+  repeat: null, remind: null, note: '', checks: [], spent: 0, doneAt: null, created: Date.now(), ...o,
+});
+
+export const nextDate = (d: string, r: Repeat): string => {
+  if (r.unit === 'dag') return addDays(d, r.n);
+  if (r.unit === 'werkdag') { let x = addDays(d, 1); while ([0, 6].includes(dow(x))) x = addDays(x, 1); return x; }
+  if (r.unit === 'maand') return addMonths(d, r.n, r.dom);
+  if (!r.days?.length) return addDays(d, 7 * r.n);
+  for (let i = 1; i <= 7; i++) {
+    const x = addDays(d, i);
+    if (r.days.includes(dow(x))) {
+      const wrapped = (dow(x) + 6) % 7 <= (dow(d) + 6) % 7;
+      return wrapped ? addDays(x, 7 * (r.n - 1)) : x;
+    }
+  }
+  return addDays(d, 7 * r.n);
+};
+
+/** Toekomstige herhalingen van een open taak binnen [from, to], zonder de taak zelf. */
+export const occurrences = (t: Task, from: string, to: string): string[] => {
+  if (!t.repeat || !t.date || t.status === KLAAR) return [];
+  const out: string[] = [];
+  let d = nextDate(t.date, t.repeat);
+  for (let i = 0; d <= to && i < 800; i++) { if (d >= from) out.push(d); d = nextDate(d, t.repeat); }
+  return out;
+};
+
+/** De volgende taak uit een reeks. Vast id, zodat twee apparaten niet allebei een kopie maken. */
+export const successor = (t: Task): Task | null => {
+  if (!t.repeat || !t.date) return null;
+  let d = nextDate(t.date, t.repeat);
+  while (d < today()) d = nextDate(d, t.repeat);
+  const shift = diff(t.date, d);
+  return {
+    ...t, id: `${t.id.split('@')[0]}@${d}`, date: d, end: t.end && addDays(t.end, shift), deadline: t.deadline && addDays(t.deadline, shift),
+    status: 0, spent: 0, doneAt: null, checks: t.checks.map(c => ({ ...c, d: false })), created: Date.now(),
+  };
+};
+
+export const progress = (t: Task) => t.status === KLAAR ? 1 : t.checks.length ? t.checks.filter(c => c.d).length / t.checks.length : Math.min(1, t.spent / (t.dur * 1800));
+export const isLate = (t: Task) => !!t.date && t.status !== KLAAR && (t.end ?? t.date) < today();
+export const remindAt = (t: Task) => t.remind == null || !t.date || t.start == null || t.status === KLAAR ? null : stamp(t.date, t.start - t.remind);
+
+/** Eerste vrije plek binnen de dagtijden. Werk komt niet in het weekend. */
+export const freeSlot = (tasks: Task[], t: Task, area: Area, s: Settings): { date: string; start: number } | null => {
+  const need = t.dur * 30;
+  for (let i = 0; i < 28; i++) {
+    const date = addDays(today(), i);
+    if (area === 'werk' && [0, 6].includes(dow(date))) continue;
+    const busy = tasks.filter(x => x.id !== t.id && x.start != null && (x.date === date || occurrences(x, date, date).length));
+    const first = i ? s.dayStart : Math.max(s.dayStart, Math.ceil(nowMin() / 30) * 30);
+    for (let m = first; m + need <= s.dayEnd; m += 30)
+      if (busy.every(b => b.start! + b.dur * 30 <= m || b.start! >= m + need)) return { date, start: m };
+  }
+  return null;
+};

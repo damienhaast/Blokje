@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parse } from '../src/parse.ts';
+import { nextDate, occurrences, newTask, successor } from '../src/model.ts';
+import { weekNo, monday, addMonths } from '../src/dates.ts';
+
+const D = '2027-01-12'; // dinsdag
+const ps = [{ id: 'h', name: 'Merkgids Halte' }, { id: 'n', name: 'Website Noordzij' }];
+const cases: [string, object][] = [
+  ['Morgen 10 uur bellen met Halte', { title: 'Bellen met Halte', date: '2027-01-13', start: 600, project: 'h' }],
+  ['factuur sturen voor vrijdag', { title: 'Factuur sturen', deadline: '2027-01-15', date: null }],
+  ['hardlopen elke ma en do om 18:00', { title: 'Hardlopen', date: '2027-01-14', start: 1080, repeat: { unit: 'week', n: 1, days: [1, 4] } }],
+  ['overleg vrijdag 10 tot 12', { title: 'Overleg', date: '2027-01-15', start: 600, dur: 4 }],
+  ['overleg 13:00-14:30', { title: 'Overleg', date: D, start: 780, dur: 3 }],
+  ['eten bij ma zondag 17:00', { title: 'Eten bij ma', date: '2027-01-17', start: 1020 }],
+  ['tandarts 3 februari half 3', { title: 'Tandarts', date: '2027-02-03', start: 870 }],
+  ['sporten vanavond', { title: 'Sporten', date: D, start: 1140 }],
+  ['morgenavond 8 uur film', { title: 'Film', date: '2027-01-13', start: 1200 }],
+  ['huur betalen elke maand', { title: 'Huur betalen', date: D, repeat: { unit: 'maand', n: 1, dom: 12 } }],
+  ['lezen 45 min', { title: 'Lezen', dur: 2, date: null, start: null }],
+  ['schrijven om 9 uur 2 uur', { title: 'Schrijven', start: 540, dur: 4, date: '2027-01-13' }],
+  ['cadeau kopen volgende week dinsdag', { title: 'Cadeau kopen', date: '2027-01-19' }],
+  ['btw #noordzij', { title: 'Btw', project: 'n' }],
+  ['5 eieren kopen', { title: '5 eieren kopen', date: null, start: null, dur: null }],
+  ['Boek van 12 hoofdstukken', { title: 'Boek van 12 hoofdstukken', date: null, start: null }],
+  ['apk 31/2', { title: 'Apk 31/2', date: null }],
+  ['ideeën voor de badkamer', { title: 'Ideeën voor de badkamer', date: null, deadline: null }],
+  ['maandag', { title: '', date: '2027-01-18' }],
+];
+for (const [t, want] of cases) test(t, () => {
+  const got = parse(t, D, 630, ps) as Record<string, unknown>;
+  for (const [k, v] of Object.entries(want)) assert.deepEqual(got[k], v, `${k}: ${JSON.stringify(got)}`);
+});
+test('herhaling', () => {
+  assert.equal(nextDate('2027-01-14', { unit: 'week', n: 2, days: [1, 4] }), '2027-01-25');
+  assert.equal(nextDate('2027-01-31', { unit: 'maand', n: 1, dom: 31 }), '2027-02-28');
+  assert.equal(nextDate('2027-02-28', { unit: 'maand', n: 1, dom: 31 }), '2027-03-31');
+  assert.equal(nextDate('2027-01-15', { unit: 'werkdag', n: 1 }), '2027-01-18');
+  const t = newTask({ id: 'x', date: '2099-01-01', repeat: { unit: 'dag', n: 1 } });
+  assert.deepEqual(occurrences(t, '2099-01-01', '2099-01-03'), ['2099-01-02', '2099-01-03']);
+  assert.equal(successor(successor(t)!)!.id, 'x@2099-01-03');
+});
+test('weken', () => {
+  assert.equal(weekNo(D), 2); assert.equal(weekNo('2027-01-01'), 53); assert.equal(monday(D), '2027-01-11');
+  assert.equal(addMonths('2027-12-31', 2), '2028-02-29');
+});

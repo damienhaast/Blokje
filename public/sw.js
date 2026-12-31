@@ -1,0 +1,52 @@
+// Werkt zonder internet: de pagina eerst van het net, de rest uit de cache.
+const C = 'blokje-1';
+self.addEventListener('install', e => e.waitUntil((async () => {
+  const c = await caches.open(C), html = await (await fetch('/', { cache: 'no-store' })).text();
+  const assets = [...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map(m => m[1]);
+  for (const css of assets.filter(a => a.endsWith('.css'))) assets.push(...[...(await (await fetch(css)).text()).matchAll(/url\(["']?(\/assets\/[^)"']+latin-[^)"']+)/g)].map(m => m[1]));
+  await c.addAll(['/', ...new Set(assets)]);
+  self.skipWaiting();
+})()));
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k !== C) await caches.delete(k);
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
+  if (e.request.mode === 'navigate') {
+    e.respondWith((async () => {
+      const c = await caches.open(C);
+      try { const r = await fetch(e.request, { signal: AbortSignal.timeout(4000) }); if (r.ok) e.waitUntil(c.put('/', r.clone())); return r; } catch { return (await c.match('/')) ?? Response.error(); }
+    })());
+    return;
+  }
+  e.respondWith((async () => {
+    const c = await caches.open(C), hit = await c.match(e.request);
+    if (hit) return hit;
+    const r = await fetch(e.request);
+    if (r.ok && u.pathname.startsWith('/assets/')) e.waitUntil(c.put(e.request, r.clone()));
+    return r;
+  })());
+});
+const token = () => new Promise(res => {
+  const o = indexedDB.open('blokje');
+  o.onerror = () => res(null);
+  o.onsuccess = () => { try { const g = o.result.transaction('meta').objectStore('meta').get('token'); g.onsuccess = () => { o.result.close(); res(g.result); }; g.onerror = () => res(null); } catch { res(null); } };
+});
+self.addEventListener('push', e => e.waitUntil((async () => {
+  let items = [];
+  try { const t = await token(); if (t) items = (await (await fetch('/api/due', { headers: { authorization: 'Bearer ' + t } })).json()).items ?? []; } catch {}
+  if (!items.length) return self.registration.showNotification('Blokje', { body: 'Er begint zo iets in je agenda.', icon: '/icon-192.png', tag: 'blokje' });
+  for (const i of items) {
+    const m = Number(i.start), tijd = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    await self.registration.showNotification(i.title || 'Naamloos blokje', { body: Number(i.voor) ? `Begint om ${tijd}, over ${i.voor} min` : `Begint nu, ${tijd}`, icon: '/icon-192.png', badge: '/badge.png', tag: i.id, data: i.id });
+  }
+})()));
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const [w] = await self.clients.matchAll({ type: 'window' });
+    if (w) { await w.focus(); w.postMessage({ open: e.notification.data }); } else await self.clients.openWindow('/' + (e.notification.data ? '?open=' + encodeURIComponent(e.notification.data) : ''));
+  })());
+});

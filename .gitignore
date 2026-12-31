@@ -1,0 +1,9 @@
+node_modules
+dist
+.wrangler
+.dev.vars*
+*.log
+# Referentiebeelden van anderen en ontwerpschetsen blijven lokaal
+/*.png
+/*.jpg
+/ontwerpen

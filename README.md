@@ -1,0 +1,41 @@
+# Blokje
+
+Je taken en agenda in één week, voor werk en privé. Bovenaan loopt wat dagen duurt, daaronder staat wat je per uur doet.
+
+Blokje is een installeerbare webapp voor telefoon en pc. Alles werkt zonder internet. Zet je synchronisatie aan, dan lopen je apparaten gelijk.
+
+## Wat het kan
+
+- Agenda per dag, week en maand, met slepen, verlengen en meerdaagse banen
+- Taken met status, project, deadline, notities en checklists
+- Gewone taal: `hardlopen elke ma en do om 18:00`
+- Herhalen, herinneringen, focustimer, gewoontes en weekterugblik
+- Back-up naar één bestand
+
+Sneltoetsen: `N` nieuw, `Ctrl K` zoeken, `T` vandaag, `D` `W` `M` weergave, pijltjes bladeren, `Esc` sluiten.
+
+## Techniek
+
+React en Vite aan de voorkant, één Cloudflare Worker met D1 erachter. Gegevens staan eerst op het apparaat (IndexedDB); de Worker houdt apparaten gelijk en verstuurt elke minuut herinneringen.
+
+| Map | Inhoud |
+|---|---|
+| `src` | De app |
+| `worker` | De API en de herinneringen |
+| `migrations` | Het databaseschema |
+| `public` | Service worker, manifest en iconen |
+
+## Zelf draaien
+
+```sh
+npm install
+node scripts/vapid.mjs   # eenmalig; zet de uitkomst als VAPID_PUBLIC in wrangler.jsonc
+npm run dev              # http://localhost:8787
+npm test
+```
+
+Online zetten: `npx wrangler secret put VAPID_JWK` (de waarde uit `.dev.vars`) en daarna `npm run deploy`.
+
+## Privacy
+
+Er zijn geen accounts. Een apparaat krijgt een eigen sleutel, waarvan de server alleen een hash bewaart. Koppelen gaat met een code die tien minuten en één keer werkt. Je gegevens staan leesbaar in je eigen D1-database, niet versleuteld van begin tot eind.

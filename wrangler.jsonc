@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "blokje",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-30",
+  "assets": { "directory": "dist", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "blokje", "database_id": "2cec68ec-7343-4cb7-bae6-fb67252d8247", "migrations_dir": "migrations" }],
+  "ratelimits": [
+    { "name": "STRICT", "namespace_id": "4101", "simple": { "limit": 8, "period": 60 } },
+    { "name": "NORMAAL", "namespace_id": "4102", "simple": { "limit": 240, "period": 60 } }
+  ],
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": { "VAPID_PUBLIC": "BL4lxL4XrYVsqgk3fN3ecoE7sDHvSBOeLKMwZxX0ib8M-7_KhBs9o7aZRqi1r81ma3vfjctZVTvmwqjn7Fq3Dj8", "MAX_SPACES": 25 },
+  "secrets": { "required": ["VAPID_JWK"] },
+  "observability": { "enabled": true, "logs": { "enabled": true, "head_sampling_rate": 1 }, "traces": { "enabled": true, "head_sampling_rate": 0.05 } }
+}

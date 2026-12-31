@@ -1,0 +1,28 @@
+{
+  "name": "blokje",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite build && wrangler d1 migrations apply blokje --local && wrangler dev",
+    "check": "wrangler types worker/env.d.ts && tsc -p . && tsc -p worker",
+    "test": "node --test test/*.test.ts",
+    "build": "vite build",
+    "deploy": "npm run check && npm test && vite build && wrangler d1 migrations apply blokje --remote && wrangler deploy"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^6.0.2",
+    "qrcode-generator": "^2.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "wrangler": "^4.177.0"
+  }
+}

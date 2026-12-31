@@ -1,0 +1,41 @@
+import type { ReactNode } from 'react';
+import { GRIJS, KLEUR, STATUS, type Project, type Task } from './model.ts';
+import { getData } from './store.ts';
+
+const P = {
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 3v1.500M12 19.500V21M3 12h1.500M19.500 12H21M5.600 5.600l1.100 1.100M17.300 17.300l1.100 1.100M5.600 18.400l1.100-1.100M17.300 6.700l1.100-1.100" /></>,
+  cal: <><rect x="3.500" y="5" width="17" height="15.500" rx="4" /><path d="M3.500 10h17M8 3v4M16 3v4" /></>,
+  task: <><rect x="3.500" y="3.500" width="17" height="17" rx="5" /><path d="m8 12.200 2.800 2.800L16 9.500" /></>,
+  note: <><path d="M7.500 3.500h6L19.500 9v8.500a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-11a3 3 0 0 1 3-3z" /><path d="M8.500 12.500h7M8.500 16h4.500" /></>,
+  search: <><circle cx="11" cy="11" r="6.500" /><path d="m16 16 4 4" /></>, plus: <path d="M12 5v14M5 12h14" />, l: <path d="m14.500 6-6 6 6 6" />, r: <path d="m9.500 6 6 6-6 6" />, x: <path d="m6.500 6.500 11 11M17.500 6.500l-11 11" />,
+  gear: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
+  inbox: <path d="M3.500 13 6 5.500h12L20.500 13v3.500a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3zM3.500 13H8l1.500 2.500h5L16 13h4.500" />,
+  play: <path d="M8 5.500v13l10.500-6.500z" fill="currentColor" />, pause: <path d="M8.500 6v12M15.500 6v12" strokeWidth="3" />,
+  rep: <path d="M5 11a7 7 0 0 1 12-4l2 2M19 5v4h-4M19 13a7 7 0 0 1-12 4l-2-2M5 19v-4h4" />,
+  flame: <path d="M12 3.500c1 3.500 5.500 5 5.500 10a5.500 5.500 0 0 1-11 0c0-2 1-3 2-4 .5 1.500 1.500 2 2 2 .5-3 0-5 1.500-8z" />,
+  chart: <path d="M6 19v-6M12 19V5M18 19v-9" />, bin: <path d="M5 7h14M10 7V4.500h4V7M7 7l.8 11a2 2 0 0 0 2 1.800h4.400a2 2 0 0 0 2-1.800L17 7" />,
+  spark: <path d="M12 4v5M12 15v5M4 12h5M15 12h5" />, menu: <path d="M5 8h14M5 16h14" />,
+};
+export type IconName = keyof typeof P;
+export const I = ({ n, s = 18 }: { n: IconName; s?: number }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{P[n]}</svg>;
+
+const PIE = ['', 'M8 8V3.600A4.400 4.400 0 0 1 12.400 8z', 'M8 3.600a4.400 4.400 0 0 1 0 8.800z', 'M8 8V3.600A4.400 4.400 0 1 1 3.600 8z'];
+export const Pie = ({ k, s = 15 }: { k: number; s?: number }) => <svg width={s} height={s} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
+  <circle cx="8" cy="8" r="6.600" fill="currentColor" fillOpacity=".14" />{k === 4 ? <path d="m5.300 8.200 2 2 3.500-4" strokeLinecap="round" strokeLinejoin="round" /> : PIE[k] && <path d={PIE[k]} fill="currentColor" stroke="none" />}</svg>;
+export const Pill = ({ k }: { k: number }) => <span className={`pill s${k}`}><Pie k={k} />{STATUS[k]}</span>;
+export const Logo = ({ s = 28 }: { s?: number }) => <svg width={s} height={s} viewBox="0 0 26 26" aria-hidden><path d="M0 13C0 3 3 0 13 0s13 3 13 13-3 13-13 13S0 23 0 13z" fill="#17181b" /><rect x="6.500" y="6.500" width="5.800" height="13" rx="2.200" fill="#fff" /><rect x="13.700" y="13.700" width="5.800" height="5.800" rx="2.200" fill="#fff" /></svg>;
+export const Tick = () => <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="m2.500 6.500 2.200 2.200 4.800-5.200" /></svg>;
+export const Box = ({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) => <button className={`bx ${on ? 'v' : ''}`} role="checkbox" aria-checked={on} aria-label={label} onClick={e => { e.stopPropagation(); onClick(); }}>{on && <Tick />}</button>;
+
+export const Dur = ({ t }: { t: Pick<Task, 'dur' | 'spent' | 'status'> }) => {
+  if (t.dur > 6) return <span className="dur num">{t.dur / 2} u</span>;
+  const done = t.status === 4 ? t.dur : Math.floor(t.spent / 1800);
+  return <span className="dur" title={`${t.dur} × 30 min`}>{Array.from({ length: t.dur }, (_, i) => <u key={i} className={done && i >= done ? 'o' : ''} />)}</span>;
+};
+export const kleur = (pid: string | null, d = getData()) => KLEUR[d.pr.get(pid ?? '')?.color ?? GRIJS] ?? KLEUR[GRIJS];
+export const tint = (pid: string | null) => { const [c, bg, fg] = kleur(pid); return { '--c': c, '--bg': bg, '--fg': fg } as React.CSSProperties; };
+export const Sq = ({ p }: { p: string | null }) => <i className="sq" style={{ background: kleur(p)[0] }} />;
+export const Seg = <T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) =>
+  <div className="seg" role="group" aria-label={label}>{options.map(([v, l]) => <button key={v} aria-pressed={v === value} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>{l}</button>)}</div>;
+export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => <div className="empty"><b>{title}</b>{children && <p>{children}</p>}</div>;
+export const ProjectOptions = ({ projects }: { projects: Project[] }) => <><option value="">Geen project</option>{(['werk', 'prive'] as const).map(a => <optgroup key={a} label={a === 'werk' ? 'Werk' : 'Privé'}>{projects.filter(p => p.area === a).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>)}</>;
