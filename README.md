@@ -2,6 +2,8 @@
 
 Je taken en agenda in één week, voor werk en privé. Bovenaan loopt wat dagen duurt, daaronder staat wat je per uur doet.
 
+Open de app: https://blokje.damienhaast-dh.workers.dev
+
 Blokje is een installeerbare webapp voor telefoon en pc. Alles werkt zonder internet. Zet je synchronisatie aan, dan lopen je apparaten gelijk.
 
 ## Wat het kan

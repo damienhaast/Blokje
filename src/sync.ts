@@ -37,23 +37,33 @@ export const syncNow = async (): Promise<void> => {
 };
 const soon = () => { clearTimeout(timer); timer = window.setTimeout(() => void syncNow(), 900); };
 
-const use = async (token: string) => { await setMeta('cursor', 0); await setMeta('token', token); await markAllDirty(); set({ token }); await syncNow(); };
+const use = async (token: string) => { await setMeta('cursor', 0); await setMeta('token', token); await markAllDirty(); set({ token }); await syncNow(); upgradePush(); };
 export const createSpace = async () => use((await call('space', 'POST', {})).token);
 export const join = async (code: string) => { const { token } = await call('join', 'POST', { code }); dropEmptySeed(); await use(token); };
 export const pairCode = (): Promise<{ code: string; expires: number }> => call('pair', 'POST', {});
-export const leave = async () => { await call('device', 'DELETE').catch(() => {}); await setMeta('token', undefined); await setMeta('cursor', undefined); set({ token: null, status: 'uit', push: false }); };
+export const leave = async () => { localStorage.removeItem('meldingen'); await call('device', 'DELETE').catch(() => {}); await setMeta('token', undefined); await setMeta('cursor', undefined); set({ token: null, status: 'uit', push: false }); };
 
 // ---- Meldingen
 export const canNotify = () => 'Notification' in window && 'serviceWorker' in navigator;
+// Kan in een verse browser lang duren. Lukt het nu niet, dan probeert de volgende start het opnieuw.
+let subscribing: Promise<void> | null = null;
+const subscribe = () => subscribing ??= (async () => {
+  const reg = await navigator.serviceWorker.ready, { key } = await call('push-key');
+  const bytes = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const sub = await reg.pushManager.getSubscription() ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+  if (!localStorage.getItem('meldingen')) { await sub.unsubscribe(); return; }
+  await call('subscribe', 'POST', { endpoint: sub.endpoint });
+  localStorage.setItem('meldingen', '2'); set({ push: true });
+})().finally(() => { subscribing = null; });
+const upgradePush = () => {
+  if (st.token && 'PushManager' in window && canNotify() && Notification.permission === 'granted' && localStorage.getItem('meldingen') === '1') void subscribe().catch(() => {});
+};
 export const enablePush = async (): Promise<'push' | 'open'> => {
   if (await Notification.requestPermission() !== 'granted') throw new Error('Meldingen staan uit voor Blokje. Zet ze aan in de instellingen van je browser of telefoon.');
   localStorage.setItem('meldingen', '1');
   if (!st.token || !('PushManager' in window)) { set({ push: true }); return 'open'; }
-  const reg = await navigator.serviceWorker.ready, { key } = await call('push-key');
-  const bytes = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-  const sub = await reg.pushManager.getSubscription() ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
-  await call('subscribe', 'POST', { endpoint: sub.endpoint });
-  localStorage.setItem('meldingen', '2'); set({ push: true });
+  const done = await Promise.race([subscribe().then(() => true, () => false), new Promise<false>(r => setTimeout(() => r(false), 12_000))]);
+  if (!done) { set({ push: true }); return 'open'; }
   return 'push';
 };
 export const disablePush = async () => {
@@ -79,8 +89,8 @@ export const startSync = async () => {
   setInterval(() => void tick(), 20_000);
   const token = (await getMeta<string>('token')) ?? null;
   set({ token, push: canNotify() && Notification.permission === 'granted' && !!localStorage.getItem('meldingen') });
-  void syncNow();
-  addEventListener('online', () => void syncNow());
+  void syncNow(); upgradePush();
+  addEventListener('online', () => { void syncNow(); upgradePush(); });
   addEventListener('offline', () => { if (st.token) set({ status: 'offline' }); });
   document.addEventListener('visibilitychange', () => void syncNow());
   setInterval(() => { if (!document.hidden) void syncNow(); }, 30_000);
