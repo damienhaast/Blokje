@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { dirtyRecs, dropEmptySeed, getData, getMeta, markAllDirty, merge, setMeta, whenDirty, wipe, wire } from './store.ts';
 import { remindAt } from './model.ts';
+import { vraag } from './Kies.tsx';
 import { hm } from './dates.ts';
 
 export type Account = { id: string; name: string };
@@ -43,7 +44,7 @@ const use = async (token: string) => { await setMeta('cursor', 0); await setMeta
 const enter = async ({ token, account }: { token: string; account: Account | null }, isNew: boolean) => {
   const last = await getMeta<Account>('account');
   if (last && last.id !== account?.id) {
-    if (unsent() && !confirm(`Op dit apparaat staat nog werk van ${last.name} dat niet is bewaard. Weggooien?`)) throw new Error(`Log eerst in als ${last.name} om het te bewaren.`);
+    if (unsent() && !await vraag({ title: 'Niet bewaard werk weggooien?', text: `Op dit apparaat staat nog werk van ${last.name} dat niet is bewaard.`, yes: 'Weggooien', red: true })) throw new Error(`Log eerst in als ${last.name} om het te bewaren.`);
     await wipe(isNew);
   } else if (!isNew) dropEmptySeed();
   await setMeta('account', account ?? undefined); set({ account });

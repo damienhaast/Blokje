@@ -59,7 +59,8 @@ export const App = () => {
   useEffect(() => {
     if (gate) return;
     const key = (e: KeyboardEvent) => {
-      if (getUi().edit) return;
+      // Staat er een paneeltje of vraag open, dan zijn de toetsen daarvoor.
+      if (getUi().edit || document.querySelector('[popover]:popover-open,.vraag[open]')) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setUi({ quick: 'zoek' }); return; }
       if (e.key === 'Escape' && !getUi().quick) { if ((e.target as HTMLElement).matches?.('input,textarea,select')) (e.target as HTMLElement).blur(); else closeItem(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey || getUi().quick || (e.target as HTMLElement).matches?.('input,textarea,select')) return;

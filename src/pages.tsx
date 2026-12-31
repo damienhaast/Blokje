@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { addDays, cap, dag, diff, DK, dow, dt, duur, hm, kort, monday, nowMin, parseHm, range, today, weekNo } from './dates.ts';
-import { isLate, KLAAR, occurrences, type Habit, type Note, type Task, uid } from './model.ts';
+import { addDays, cap, dag, diff, DK, dow, dt, duur, hm, kort, monday, nowMin, range, today, weekNo } from './dates.ts';
+import { isLate, KLAAR, occurrences, type Habit, type Note, STATUS, type Task, uid } from './model.ts';
 import { addTask, del, exportAll, getUi, go, importAll, openItem, save, setTask, setUi, startFocus, stopFocus, toast, useData, useUi } from './store.ts';
 import { canNotify, disablePush, enablePush, useSync } from './sync.ts';
 import { AccountCard } from './Account.tsx';
 import { editProject, newProject } from './Project.tsx';
+import { Bord, naarVandaag, type Kolom } from './Bord.tsx';
+import { Tijd } from './Kies.tsx';
 import { klok, planIn, useElapsed } from './Detail.tsx';
 import { repeatText } from './Quick.tsx';
 import { useMin, useSmall } from './Agenda.tsx';
 import { Fold, useFold, useLeaving } from './motion.tsx';
-import { Box, Dur, Empty, I, kleur, Logo, Menu, AreaSeg, Pill, Planned, Seg, Sq, tint } from './ui.tsx';
+import { Box, Dur, Empty, I, kleur, Logo, Menu, AreaSeg, Pill, Planned, Seg, Sq, Thumb, tint } from './ui.tsx';
 
 const toggle = (t: Task) => { const was = t.status; setTask(t.id, { status: was === KLAAR ? 0 : KLAAR }); if (was !== KLAAR) toast('Klaar', () => setTask(t.id, { status: was })); };
 const Head = ({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) => <header className="ph"><h1>{title}{sub && <span>{sub}</span>}</h1><div className="sp" />{children}</header>;
@@ -68,16 +70,22 @@ export const Vandaag = () => {
 
 
 export const Taken = () => {
-  const { d, tasks } = useFor(), { project } = useUi(), [by, setBy] = useState<'status' | 'datum' | 'project'>('status'), small = useSmall();
+  const { d, tasks } = useFor(), { project } = useUi(), [by, setBy] = useState<'status' | 'datum' | 'project'>('status'), small = useSmall(), [cols, setCols] = useState(() => { try { return localStorage.getItem('taken') === 'kolommen'; } catch { return false; } });
+  const kies = (v: boolean) => { setCols(v); try { localStorage.setItem('taken', v ? 'kolommen' : 'rijen'); } catch { /* privémodus */ } };
   const p = project ? d.pr.get(project) : undefined, mine = p ? d.tasks.filter(t => t.project === p.id) : tasks, t0 = today();
   const key = (t: Task) => by === 'status' ? t.status : by === 'project' ? t.project ?? '' : t.status === KLAAR ? 5 : !t.date ? 4 : isLate(t) ? 0 : t.date <= t0 ? 1 : t.date <= addDays(monday(t0), 6) ? 2 : 3;
   const groups: [string | number, React.ReactNode][] = by === 'status' ? [1, 2, 3, 0, 4].map(k => [k, <Pill k={k} />]) : by === 'project' ? [...d.projects.map(x => [x.id, <h2><Sq p={x.id} />{x.name || 'Naamloos project'}</h2>] as [string, React.ReactNode]), ['', <h2>Geen project</h2>]] : ['Bleef liggen', 'Vandaag', 'Deze week', 'Later', 'Nog inplannen', 'Klaar'].map((x, i) => [i, <h2>{x}</h2>]);
   const sort = (a: Task, b: Task) => a.status === KLAAR && b.status === KLAAR ? (b.doneAt ?? 0) - (a.doneAt ?? 0) : (a.date ?? 'z') < (b.date ?? 'z') ? -1 : a.date === b.date ? (a.start ?? -1) - (b.start ?? -1) : 1;
-  return <section className="page">{p ? <header className="ph"><h1><button className="pnaam" title="Project aanpassen" onClick={() => editProject(p)}><Sq p={p.id} />{p.name || 'Naamloos project'}<I n="pen" s={18} /></button><span>{mine.filter(t => t.status !== KLAAR).length} open</span></h1></header>
+  const area = p?.area ?? (getUi().area === 'werk' ? 'werk' : 'prive'), t1 = { project: p?.id ?? null, area };
+  const kolommen = (): Kolom[] => (by === 'status' ? [0, 1, 2, 3, 4].map(k => ({ k, name: STATUS[k], patch: () => ({ status: k }), nieuw: k === KLAAR ? null : { ...t1, status: k } }))
+    : by === 'project' ? [...d.projects.filter(x => getUi().area === 'alles' || x.area === getUi().area).map(x => ({ k: x.id, name: x.name || 'Naamloos project', patch: () => ({ project: x.id }), nieuw: { project: x.id } })), { k: '', name: 'Geen project', patch: () => ({ project: null }), nieuw: t1 }]
+    : ['Bleef liggen', 'Vandaag', 'Deze week', 'Later', 'Nog inplannen', 'Klaar'].map((name, k) => ({ k, name, patch: k === 1 ? naarVandaag : k === 4 ? (t: Task) => ({ date: null, start: null, end: null, repeat: null, ...(t.status === KLAAR ? { status: 0 } : {}) }) : k === 5 ? () => ({ status: KLAAR }) : null, nieuw: k === 1 ? { ...t1, date: t0 } : k === 4 ? t1 : null })))
+    .map(x => ({ ...x, id: `${by}:${x.k}`, head: groups.find(g => g[0] === x.k)![1], tasks: mine.filter(t => key(t) === x.k).sort(sort) } as Kolom)).filter(x => by !== 'datum' || x.tasks.length || x.patch);
+  return <section className={`page ${cols ? 'breed' : ''}`}>{p ? <header className="ph"><h1><button className="pnaam" title="Project aanpassen" onClick={() => editProject(p)}><Sq p={p.id} />{p.name || 'Naamloos project'}<I n="pen" s={18} /></button><span>{mine.filter(t => t.status !== KLAAR).length} open</span></h1></header>
     : <Head title="Taken" sub={`${mine.filter(t => t.status !== KLAAR).length} open`}>{small && <Menu><span className="mut">Laat zien</span><AreaSeg /></Menu>}</Head>}
-    <div className="row tools"><Seg label="Groeperen" value={by} options={[['status', 'Status'], ['datum', 'Datum'], ...(p ? [] : [['project', 'Project']] as ['project', string][])]} onChange={setBy} /><div className="sp" /><button className="btn k" onClick={() => setUi({ quick: 'nieuw' })}><I n="plus" s={16} />Nieuw blokje</button></div>
-    {!mine.length && <Empty title="Nog geen taken">Typ iets als “vrijdag 10 uur bellen” en het staat meteen goed.</Empty>}
-    {groups.map(([k, h]) => { const all = mine.filter(t => key(t) === k).sort(sort), klaar = k === (by === 'status' ? KLAAR : by === 'datum' ? 5 : -1), id = `${by}:${k}`; return <Group key={id} id={id} head={h} tasks={all} cut={klaar} />; })}</section>;
+    <div className="row tools"><Seg label="Groeperen" value={by} options={[['status', 'Status'], ['datum', 'Datum'], ...(p ? [] : [['project', 'Project']] as ['project', string][])]} onChange={setBy} />{small && <div className="sp" />}<div className="seg ind" role="group" aria-label="Indeling">{([[false, 'rijen', 'Onder elkaar'], [true, 'kolommen', 'Naast elkaar']] as const).map(([v, i, l]) => <button key={i} aria-label={l} title={l} aria-pressed={cols === v} className={cols === v ? 'on' : ''} onClick={() => kies(v)}><I n={i} s={17} /></button>)}<Thumb /></div>{!small && <><div className="sp" /><button className="btn k" onClick={() => setUi({ quick: 'nieuw' })}><I n="plus" s={16} />Nieuw blokje</button></>}</div>
+    {!cols && !mine.length && <Empty title="Nog geen taken">Typ iets als “vrijdag 10 uur bellen” en het staat meteen goed.</Empty>}
+    {cols ? <Bord key={by} kolommen={kolommen()} toggle={toggle} /> : groups.map(([k, h]) => { const all = mine.filter(t => key(t) === k).sort(sort), klaar = k === (by === 'status' ? KLAAR : by === 'datum' ? 5 : -1), id = `${by}:${k}`; return <Group key={id} id={id} head={h} tasks={all} cut={klaar} />; })}</section>;
 };
 
 export const Notities = () => {
@@ -121,7 +129,7 @@ export const Terugblik = () => {
 type Bip = Event & { prompt: () => Promise<void> };
 let bip: Bip | null = null; const bipSubs = new Set<() => void>();
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); bip = e as Bip; bipSubs.forEach(f => f()); });
-const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || (navigator as { standalone?: boolean }).standalone === true;
 const ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 type Thema = 'auto' | 'licht' | 'donker';
@@ -141,7 +149,7 @@ export const Instellingen = () => {
     <div className="card"><h2>Uiterlijk</h2><Seg<Thema> label="Uiterlijk" value={thema} options={[['auto', 'Automatisch'], ['licht', 'Licht'], ['donker', 'Donker']]} onChange={setThema} /></div>
     <div className="card"><h2>Herinneringen</h2>{!canNotify() ? <p className="mut">{ios && !standalone ? 'Op je iPhone werken meldingen pas als Blokje op je beginscherm staat.' : 'Deze browser ondersteunt geen meldingen.'}</p> : s.push ? <><p>Staan aan. {localStorage.getItem('meldingen') === '2' ? 'Je krijgt ze ook als Blokje dicht is.' : `Je krijgt ze zolang Blokje open is. ${s.token ? 'Blokje probeert ze ook te laten werken als het dicht is.' : 'Met een account krijg je ze altijd.'}`}</p><button className="btn" onClick={() => run(disablePush)}>Zet uit</button></> : <><p className="mut">Een melding vlak voordat een blokje begint.</p><button className="btn k" disabled={busy} onClick={() => run(async () => { toast(await enablePush() === 'push' ? 'Herinneringen staan aan' : 'Aan, zolang Blokje open is'); })}>Zet aan</button></>}</div>
     {!standalone && <div className="card"><h2>Installeer Blokje</h2>{bip ? <button className="btn k" onClick={async () => { await bip!.prompt(); bip = null; re(x => x + 1); }}>Installeer</button> : <p className="mut">{ios ? 'Open Blokje in Safari, tik op Deel en kies Zet op beginscherm. Log daarna in de geïnstalleerde app in.' : 'Kies in het menu van Chrome of Edge voor Installeren. Op Android heet het ook wel Toevoegen aan startscherm.'}</p>}</div>}
-    <div className="card"><h2>Je dag</h2><p className="mut">Hierbinnen zoekt Blokje vrije plekken en telt het je blokjes.</p><div className="row"><input type="time" step={1800} aria-label="Begin van je dag" value={hm(d.settings.dayStart)} onChange={e => { const v = e.target.value && parseHm(e.target.value); if (v !== '' && v < d.settings.dayEnd) save('settings', { ...d.settings, dayStart: v }); }} /><span>tot</span><input type="time" step={1800} aria-label="Einde van je dag" value={hm(d.settings.dayEnd)} onChange={e => { const v = e.target.value && parseHm(e.target.value); if (v !== '' && v > d.settings.dayStart) save('settings', { ...d.settings, dayEnd: v }); }} /></div></div>
+    <div className="card"><h2>Je dag</h2><p className="mut">Hierbinnen zoekt Blokje vrije plekken en telt het je blokjes.</p><div className="row"><Tijd label="Begin van je dag" step={30} to={d.settings.dayEnd - 30} value={d.settings.dayStart} onChange={v => { if (v != null) save('settings', { ...d.settings, dayStart: v }); }} /><span className="mut">tot</span><Tijd label="Einde van je dag" step={30} from={d.settings.dayStart + 30} value={d.settings.dayEnd} onChange={v => { if (v != null) save('settings', { ...d.settings, dayEnd: v }); }} /></div></div>
     <div className="card"><h2>Back-up</h2><p className="mut">Eén bestand met alles erin.</p><div className="row"><button className="btn" onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportAll()], { type: 'application/json' })); a.download = `blokje-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }}>Download</button><button className="btn" onClick={() => file.current?.click()}>Zet terug</button><input ref={file} type="file" accept=".json,application/json" hidden onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) try { toast(`${importAll(await f.text())} onderdelen teruggezet`); } catch { toast('Dit is geen back-up van Blokje'); } }} /></div></div></section>;
 };
 

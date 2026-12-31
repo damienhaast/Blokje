@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { addDays, addMonths, cap, dag, diff, DK, dow, dt, hm, MAANDEN, monday, nowMin, range, today, weekNo } from './dates.ts';
+import { addDays, addMonths, cap, dag, diff, DK, dow, dt, hm, MAANDEN, monday, nowMin, range, today } from './dates.ts';
 import { type Task, KLAAR, occurrences, progress, STATUS } from './model.ts';
 import { addTask, closeItem, getUi, openItem, setTask, setUi, useData, useUi, type Mode } from './store.ts';
 import { locate, setDrag, setLocator, startDrag, useDrag, type Spot } from './drag.ts';
@@ -222,7 +222,7 @@ export const Agenda = () => {
   const views = <Seg<Mode> label="Weergave" value={mode} options={[['dag', 'Dag'], ['week', small ? '3 dagen' : 'Week'], ['maand', 'Maand']]} onChange={v => setUi({ mode: v })} />;
   return <section className="agenda">
     <header className="bar-top">
-      <h1 key={mode === 'week' && !small ? monday(anchor) : mode === 'dag' ? anchor : mid.slice(0, 7)}>{mode === 'dag' ? <>{cap(dag(anchor).split(' ')[0])}<span> {dag(anchor).split(' ').slice(1).join(' ')}</span></> : <>{cap(MAANDEN[dt(mid).getMonth()])}{year}{mode === 'week' && !small && <span> week {weekNo(anchor)}</span>}</>}</h1>
+      <h1 key={mid.slice(0, 7)}>{cap(MAANDEN[dt(mid).getMonth()])}{year}</h1>
       {(!small || mode === 'maand') && <div className="stap"><button className="ib" aria-label="Vorige" onClick={() => step(-1)}><I n="l" s={17} /></button><button className="ib" aria-label="Volgende" onClick={() => step(1)}><I n="r" s={17} /></button></div>}
       {!small && back && <button className={`btn terug ${leaving ? 'uit' : ''}`} inert={leaving} onClick={() => setUi({ anchor: t0 })}>Vandaag</button>}
       <div className="sp" />

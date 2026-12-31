@@ -3,6 +3,7 @@ import { hm } from './dates.ts';
 import { getMeta, setUi, toast } from './store.ts';
 import { accountInfo, addKey, canPasskey, deleteAccount, join, leave, logIn, pairCode, rename, signUp, syncNow, unsent, useSync, type Account } from './sync.ts';
 import qrcode from 'qrcode-generator';
+import { vraag } from './Kies.tsx';
 import { I, Logo } from './ui.tsx';
 
 const say = (e: unknown) => e instanceof Error && !(e instanceof TypeError) ? e.message : 'Geen verbinding. Probeer het zo nog eens.';
@@ -39,13 +40,13 @@ export const AccountCard = ({ ask }: { ask: () => void }) => {
   const live = pair && pair.expires > Date.now() ? pair : null, end = live && new Date(live.expires);
   const status = { uit: 'Uit', bezig: 'Bezig met bewaren', goed: 'Alles is bewaard', offline: 'Offline, wordt later bewaard', fout: 'Bewaren lukte niet, Blokje probeert het zo weer' }[s.status];
   if (!s.token || !s.account) return <div className="card"><h2>Account</h2><p className="mut">Nu staat alles alleen op dit apparaat. Met een account wordt het bewaard en kun je overal verder.</p><button className="btn k" onClick={ask}>Account maken of inloggen</button></div>;
-  const out = async () => { await syncNow(); if (unsent() && !confirm('Nog niet alles is bewaard. Toch uitloggen? Het blijft wel op dit apparaat staan.')) return; await leave(); };
+  const out = async () => { await syncNow(); if (unsent() && !await vraag({ title: 'Toch uitloggen?', text: 'Nog niet alles is bewaard. Het blijft wel op dit apparaat staan.', yes: 'Log uit' })) return; await leave(); };
   return <div className="card acc"><div className="row"><i className="ava" aria-hidden>{s.account.name.slice(0, 1).toUpperCase()}</i><div className="sp"><input className="hn" value={name} maxLength={40} aria-label="Je naam" onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={() => { const n = name.trim(); if (!n) setName(s.account!.name); else if (n !== s.account!.name) void run(() => rename(n)); }} /><p className="mut">{status}</p></div><button className="ib" aria-label="Nu bijwerken" title="Nu bijwerken" disabled={busy} onClick={() => run(syncNow)}><I n="rep" /></button></div>
     {live && end && <div className="pair"><img src={qr(`${location.origin}/#koppel=${live.code}`)} alt="QR-code om te koppelen" width="132" height="132" /><div><b className="code num">{live.code.slice(0, 4)} {live.code.slice(4)}</b><p className="mut">Open Blokje op het andere apparaat en kies Koppel met een code. De code werkt één keer, tot {hm(end.getHours() * 60 + end.getMinutes())}.</p></div></div>}
     <div className="lijst">
       {!live && <button disabled={busy} onClick={() => run(async () => setPair(await pairCode()))}><I n="plus" />Apparaat toevoegen<span className="mut">met een code</span></button>}
       {canPasskey() && <button disabled={busy} onClick={() => run(async () => { await addKey(); toast('Passkey toegevoegd'); })}><I n="key" />Passkey op dit apparaat<span className="mut">om hier in te loggen</span></button>}
       <button disabled={busy} onClick={() => run(out)}><I n="out" />Log uit</button>
-      <button className="rood" disabled={busy} onClick={() => { if (confirm('Je account en al je taken, notities en projecten verwijderen? Dat geldt voor al je apparaten en kan niet terug. Download eerst een back-up als je iets wilt houden.')) void run(async () => { await deleteAccount(); toast('Je account is verwijderd'); }); }}><I n="bin" />Verwijder account</button>
+      <button className="rood" disabled={busy} onClick={async () => { if (await vraag({ title: 'Account verwijderen?', text: 'Al je taken, notities en projecten verdwijnen, op al je apparaten. Dit kan niet terug. Download eerst een back-up als je iets wilt houden.', yes: 'Verwijder', red: true })) void run(async () => { await deleteAccount(); toast('Je account is verwijderd'); }); }}><I n="bin" />Verwijder account</button>
     </div></div>;
 };

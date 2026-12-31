@@ -12,7 +12,8 @@ Blokje is een installeerbare webapp voor telefoon en pc. Je logt in met een pass
 - Taken met status, project, deadline, notities en checklists
 - Gewone taal: `hardlopen elke ma en do om 18:00`
 - Herhalen, herinneringen, focustimer, gewoontes en weekterugblik
-- Licht, donker of automatisch
+- Taken onder elkaar of naast elkaar in kolommen, met slepen
+- Licht, donker of automatisch, en volledig scherm op Android
 - Back-up naar één bestand
 
 Sneltoetsen: `N` nieuw, `Ctrl K` zoeken, `T` vandaag, `D` `W` `M` weergave, pijltjes bladeren, `Esc` sluiten.

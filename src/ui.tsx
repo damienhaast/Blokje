@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { GRIJS, KLEUR, STATUS, type Project, type Task } from './model.ts';
+import { GRIJS, KLEUR, STATUS, type Task } from './model.ts';
 import { getData, setUi, useUi } from './store.ts';
 import { burst, pop, Thumb } from './motion.tsx';
 export { Thumb };
@@ -17,6 +17,7 @@ const P = {
   flame: <path d="M12 3.500c1 3.500 5.500 5 5.500 10a5.500 5.500 0 0 1-11 0c0-2 1-3 2-4 .5 1.500 1.500 2 2 2 .5-3 0-5 1.500-8z" />,
   chart: <path d="M6 19v-6M12 19V5M18 19v-9" />, bin: <path d="M5 7h14M10 7V4.500h4V7M7 7l.8 11a2 2 0 0 0 2 1.800h4.400a2 2 0 0 0 2-1.800L17 7" />,
   down: <path d="m7 10 5 5 5-5" />, filter: <><path d="M4 7.500h16M7 12h10M10 16.500h4" /></>,
+ ok: <path d="m5.500 12.500 4.200 4.200 8.800-9.400" />, rijen: <><rect x="4" y="5" width="16" height="5.500" rx="2" /><rect x="4" y="13.500" width="16" height="5.500" rx="2" /></>, kolommen: <><rect x="4" y="4.500" width="6.500" height="15" rx="2" /><rect x="13.500" y="4.500" width="6.500" height="10" rx="2" /></>,
   pen: <path d="m5 19 .8-3.800L15.500 5.500a2 2 0 0 1 3 3L8.800 18.200z" />, key: <><circle cx="8.500" cy="14.500" r="4" /><path d="m11.500 11.500 7-7M15.500 7.500l2.500 2.500" /></>, out: <path d="M10 4.500H8a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h2M14.500 8.500 18.500 12l-4 3.500M18 12H10" />,
   spark: <path d="M12 4v5M12 15v5M4 12h5M15 12h5" />, menu: <path d="M5 8h14M5 16h14" />,
 };
@@ -54,4 +55,3 @@ export const Menu = ({ children }: { children: ReactNode }) => {
 /** Lege bak: een blokje dat op zijn plek valt. */
 export const Planned = () => <div className="gepland"><div className="vak" aria-hidden><i /><i /><i /></div><b>Alles heeft een plek</b><button className="btn sm" onClick={() => setUi({ quick: 'nieuw' })}><I n="plus" s={15} />Taak toevoegen</button></div>;
 export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => <div className="empty"><b>{title}</b>{children && <p>{children}</p>}</div>;
-export const ProjectOptions = ({ projects }: { projects: Project[] }) => <><option value="">Geen project</option>{(['werk', 'prive'] as const).map(a => <optgroup key={a} label={a === 'werk' ? 'Werk' : 'Privé'}>{projects.filter(p => p.area === a).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>)}</>;
