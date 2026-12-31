@@ -1,10 +1,20 @@
 // Werkt zonder internet: de pagina eerst van het net, de rest uit de cache.
-const C = 'blokje-1';
+const C = 'blokje-2';
+// Vlak na een update kan een bestand nog ontbreken; bewaar nooit een foutpagina onder de naam van een bestand.
+const goed = r => r.ok && !(r.headers.get('content-type') ?? '').includes('text/html');
+const refs = html => [...new Set([...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map(m => m[1]))];
+const haal = async (c, a) => {
+  const r = await fetch(a, { cache: 'reload' });
+  if (!goed(r)) throw new Error('Ontbreekt: ' + a);
+  await c.put(a, r);
+};
 self.addEventListener('install', e => e.waitUntil((async () => {
-  const c = await caches.open(C), html = await (await fetch('/', { cache: 'no-store' })).text();
-  const assets = [...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map(m => m[1]);
-  for (const css of assets.filter(a => a.endsWith('.css'))) assets.push(...[...(await (await fetch(css)).text()).matchAll(/url\(["']?(\/assets\/[^)"']+latin-[^)"']+)/g)].map(m => m[1]));
-  await c.addAll(['/', ...new Set(assets)]);
+  const c = await caches.open(C), page = await fetch('/', { cache: 'no-store' });
+  if (!page.ok) throw new Error('Geen pagina');
+  const assets = refs(await page.clone().text());
+  for (const css of assets.filter(a => a.endsWith('.css'))) assets.push(...[...(await (await fetch(css, { cache: 'reload' })).text()).matchAll(/url\(["']?(\/assets\/[^)"']+latin-[^)"']+)/g)].map(m => m[1]));
+  await Promise.all([...new Set(assets)].map(a => haal(c, a)));
+  await c.put('/', page);
   self.skipWaiting();
 })()));
 self.addEventListener('activate', e => e.waitUntil((async () => {
@@ -17,15 +27,24 @@ self.addEventListener('fetch', e => {
   if (e.request.mode === 'navigate') {
     e.respondWith((async () => {
       const c = await caches.open(C);
-      try { const r = await fetch(e.request, { signal: AbortSignal.timeout(4000) }); if (r.ok) e.waitUntil(c.put('/', r.clone())); return r; } catch { return (await c.match('/')) ?? Response.error(); }
+      try {
+        const r = await fetch(e.request, { signal: AbortSignal.timeout(4000) });
+        if (!r.ok) return (await c.match('/')) ?? r;
+        // Pas overstappen op een nieuwe versie als alle bestanden ervan binnen zijn.
+        for (const a of refs(await r.clone().text())) if (a.startsWith('/assets/') && !(await c.match(a))) await haal(c, a);
+        await c.put('/', r.clone());
+        return r;
+      } catch { return (await c.match('/')) ?? Response.error(); }
     })());
     return;
   }
   e.respondWith((async () => {
     const c = await caches.open(C), hit = await c.match(e.request);
     if (hit) return hit;
-    const r = await fetch(e.request);
-    if (r.ok && u.pathname.startsWith('/assets/')) e.waitUntil(c.put(e.request, r.clone()));
+    let r = await fetch(e.request);
+    const asset = u.pathname.startsWith('/assets/');
+    if (asset && !goed(r)) r = await fetch(e.request.url, { cache: 'reload' });
+    if (asset && goed(r)) e.waitUntil(c.put(e.request, r.clone()));
     return r;
   })());
 });

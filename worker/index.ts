@@ -162,7 +162,8 @@ async function remind(env: Env, at: number) {
 
 export default {
   async fetch(req, env) {
-    const path = new URL(req.url).pathname.replace(/^\/api\//, '');
+    const url = new URL(req.url), path = url.pathname.replace(/^\/api\//, '');
+    if (!url.pathname.startsWith('/api/')) return new Response('Niet gevonden', { status: 404, headers: { 'cache-control': 'no-store' } });
     try { return await api(req, env, path); } catch (e) {
       console.error(JSON.stringify({ message: 'api fout', path, error: e instanceof Error ? e.message : String(e) }));
       return fail(500, 'Er ging iets mis op de server');
