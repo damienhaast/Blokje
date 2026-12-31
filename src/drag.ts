@@ -7,12 +7,15 @@ let locator: Locator | null = null;
 export const setLocator = (l: Locator | null) => { locator = l; };
 export const locate = (x: number, y: number) => locator?.at(x, y) ?? null;
 
-/** Wat er nu versleept wordt: een voorvertoning van de taak, en het kaartje onder de cursor. */
-export type Drag = { task: Task; ghost: { x: number; y: number } | null } | null;
+/** Wat er nu versleept wordt, als voorvertoning. `til` verplaatst, `rek` verlengt, `land` komt uit een lijst. */
+export type Drag = { task: Task; soort: 'til' | 'rek' | 'land' } | null;
 let drag: Drag = null;
 const subs = new Set<() => void>();
 export const useDrag = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => drag);
-export const setDrag = (d: Drag) => { drag = d; subs.forEach(f => f()); };
+export const setDrag = (d: Drag) => {
+  const a = drag?.task, b = d?.task;
+  if (a === b || (a && b && a.id === b.id && a.date === b.date && a.start === b.start && a.dur === b.dur && a.end === b.end)) return;
+  drag = d; subs.forEach(f => f()); };
 
 type Opt = { onStart?: () => void; onMove: (x: number, y: number) => void; onEnd: (ok: boolean) => void; onClick?: () => void };
 /** Muis: slepen na 4 px. Vinger: eerst even vasthouden, zodat scrollen gewoon blijft werken. */

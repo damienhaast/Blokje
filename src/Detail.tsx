@@ -3,7 +3,8 @@ import { addDays, diff, dow, dt, duur, hm, kort, parseHm, today } from './dates.
 import { freeSlot, KLAAR, STATUS, uid, type Check, type Note, type Repeat, type Task } from './model.ts';
 import { addTask, closeItem, del, getData, remove, save, setTask, startFocus, stopFocus, toast, useData, useFocus, useUi } from './store.ts';
 import { repeatText } from './Quick.tsx';
-import { Box, I, Pie, ProjectOptions, Sq, tint } from './ui.tsx';
+import { Box, I, kleur, Pie, ProjectOptions, Sq, tint } from './ui.tsx';
+import { burst, pop, usePresence } from './motion.tsx';
 
 export const useElapsed = () => {
   const f = useFocus(), [, tick] = useState(0);
@@ -48,7 +49,7 @@ const TaskPage = ({ t }: { t: Task }) => {
       <button className="ib" aria-label="Blokje verwijderen" title="Verwijderen" onClick={() => { closeItem(); del(t.id); }}><I n="bin" /></button><button className="ib" aria-label="Sluiten" onClick={closeItem}><I n="x" /></button></div>
     <div className="scroll">
       <Grow value={t.title} onChange={v => set({ title: v.replace(/\n/g, '') })} className="titel" placeholder="Naam van je blokje" aria-label="Naam" autoFocus={!t.title} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-      <div className="st" role="group" aria-label="Status">{STATUS.map((s, k) => <button key={s} aria-pressed={t.status === k} className={`pill ${t.status === k ? `s${k}` : 'off'}`} onClick={() => set({ status: k })}><Pie k={k} />{s}</button>)}</div>
+      <div className="st" role="group" aria-label="Status">{STATUS.map((s, k) => <button key={s} aria-pressed={t.status === k} className={`pill ${t.status === k ? `s${k}` : 'off'}`} onClick={e => { pop(e.currentTarget); if (k === KLAAR && t.status !== KLAAR) burst(e.currentTarget, kleur(t.project)[0]); set({ status: k }); }}><Pie k={k} />{s}</button>)}</div>
       <div className="pp"><span>Datum</span><div className="row"><input type="date" aria-label="Datum" value={t.date ?? ''} onChange={e => set(e.target.value ? { date: e.target.value, end: t.end && t.date ? addDays(e.target.value, diff(t.date, t.end)) : null } : { date: null, start: null, end: null, repeat: null })} />{t.date ? <button className="ib" aria-label="Datum wissen" onClick={() => set({ date: null, start: null, end: null, repeat: null })}><I n="x" s={14} /></button> : <button className="btn" onClick={() => planIn(t)}><I n="spark" s={15} />Eerste vrije plek</button>}</div>
         {t.date && <><span>Tijd</span><div className="row"><input type="time" step={900} aria-label="Begintijd" value={t.start != null ? hm(t.start) : ''} onChange={e => set({ start: e.target.value ? parseHm(e.target.value) : null })} />{t.start != null ? <><span className="mut">tot {hm(Math.min(1440, t.start + t.dur * 30) % 1440)}</span><button className="ib" aria-label="Tijd wissen" onClick={() => set({ start: null })}><I n="x" s={14} /></button></> : <span className="mut">Hele dag</span>}</div></>}
         {t.date && t.start == null && <><span>Tot en met</span><input type="date" aria-label="Einddatum" min={t.date} value={t.end ?? ''} onChange={e => set({ end: e.target.value || null })} /></>}
@@ -63,7 +64,7 @@ const TaskPage = ({ t }: { t: Task }) => {
     </div>
     <div className="df">{total > 0 && <span className="mut num">{running ? klok(total) : duur(Math.max(1, total / 60))} gewerkt</span>}<div className="row">
       {t.status !== KLAAR && <button className={`btn big ${running ? '' : 'k'}`} onClick={() => running ? stopFocus() : startFocus(t.id)}><I n={running ? 'pause' : 'play'} s={16} />{running ? 'Pauze' : 'Start'}</button>}
-      <button className={`btn big ${running || t.status === KLAAR ? 'k' : ''}`} onClick={() => { if (t.status === KLAAR) set({ status: 0 }); else { set({ status: KLAAR }); closeItem(); toast('Klaar', () => setTask(t.id, { status: t.status })); } }}>{t.status === KLAAR ? 'Weer openen' : 'Klaar'}</button></div></div>
+      <button className={`btn big ${running || t.status === KLAAR ? 'k' : ''}`} onClick={e => { if (t.status === KLAAR) set({ status: 0 }); else { burst(e.currentTarget, kleur(t.project)[0]); set({ status: KLAAR }); closeItem(); toast('Klaar', () => setTask(t.id, { status: t.status })); } }}>{t.status === KLAAR ? 'Weer openen' : 'Klaar'}</button></div></div>
   </>;
 };
 
@@ -80,8 +81,10 @@ export const Detail = () => {
   const panel = useRef<HTMLElement>(null), drag = useRef(0);
   // Een blokje dat leeg bleef hoeft niet te blijven staan.
   useEffect(() => { if (!open) return; return () => { const x = getData().byId.get(open) ?? getData().notes.find(y => y.id === open); if (x && !x.title && !x.note && !x.checks.length) remove(open); }; }, [open]);
-  if (!t && !n) return null;
-  return <><div className="scrim" onClick={closeItem} /><aside className="detail" ref={panel} aria-label="Open blokje" style={t ? tint(t.project) : undefined}>
-    <div className="grabber" onTouchStart={e => { drag.current = e.touches[0].clientY; }} onTouchMove={e => { panel.current!.style.transform = `translateY(${Math.max(0, e.touches[0].clientY - drag.current)}px)`; }} onTouchEnd={e => { const far = e.changedTouches[0].clientY - drag.current > 90; panel.current!.style.transform = ''; if (far) closeItem(); }} />
-    {t ? <TaskPage key={t.id} t={t} /> : <NotePage key={n!.id} n={n!} />}</aside></>;
+  const [shown, leaving] = usePresence(t || n ? { t, n } : null);
+  if (!shown) return null;
+  const st = shown.t, sn = shown.n;
+  return <><div className={`scrim ${leaving ? 'uit' : ''}`} onClick={closeItem} /><div className={`paneel ${leaving ? 'uit' : ''}`} inert={leaving}><aside className="detail" ref={panel} aria-label="Open blokje" style={st ? tint(st.project) : undefined}>
+    <div className="grabber" onTouchStart={e => { drag.current = e.touches[0].clientY; }} onTouchMove={e => { panel.current!.style.transition = 'none'; panel.current!.style.transform = `translateY(${Math.max(0, e.touches[0].clientY - drag.current)}px)`; }} onTouchEnd={e => { const far = e.changedTouches[0].clientY - drag.current > 90; panel.current!.style.transition = ''; panel.current!.style.transform = ''; if (far) closeItem(); }} />
+    {st ? <TaskPage key={st.id} t={st} /> : <NotePage key={sn!.id} n={sn!} />}</aside></div></>;
 };
