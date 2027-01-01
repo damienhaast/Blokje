@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { GRIJS, KLEUR, minuten, STATUS, type Task } from './model.ts';
+import { GRIJS, isAfs, KLEUR, minuten, STATUS, type Task } from './model.ts';
 import { getData, setUi, useData, useUi } from './store.ts';
 import { Lijst } from './Kies.tsx';
 import { duur } from './dates.ts';
@@ -21,6 +21,7 @@ const P = {
   down: <path d="m7 10 5 5 5-5" />, filter: <><path d="M4 7.500h16M7 12h10M10 16.500h4" /></>,
  ok: <path d="m5.500 12.500 4.200 4.200 8.800-9.400" />, rijen: <><rect x="4" y="5" width="16" height="5.500" rx="2" /><rect x="4" y="13.500" width="16" height="5.500" rx="2" /></>, kolommen: <><rect x="4" y="4.500" width="6.500" height="15" rx="2" /><rect x="13.500" y="4.500" width="6.500" height="10" rx="2" /></>,
   pen: <path d="m5 19 .8-3.800L15.500 5.500a2 2 0 0 1 3 3L8.800 18.200z" />, key: <><circle cx="8.500" cy="14.500" r="4" /><path d="m11.500 11.500 7-7M15.500 7.500l2.500 2.500" /></>, out: <path d="M10 4.500H8a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h2M14.500 8.500 18.500 12l-4 3.500M18 12H10" />,
+  afs: <><circle cx="9" cy="8.500" r="3.200" /><path d="M3.500 19c0-3.200 2.300-5.200 5.500-5.200s5.500 2 5.500 5.200M15.500 5.600a3.200 3.200 0 0 1 0 5.800M17.500 14.300c1.900.8 3 2.400 3 4.700" /></>,
   spark: <path d="M12 4v5M12 15v5M4 12h5M15 12h5" />, menu: <path d="M5 8h14M5 16h14" />,
 };
 export type IconName = keyof typeof P;
@@ -33,6 +34,10 @@ export const Pill = ({ k }: { k: number }) => <span className={`pill s${k}`}><Pi
 export const Logo = ({ s = 28 }: { s?: number }) => <svg width={s} height={s} viewBox="0 0 26 26" aria-hidden><path d="M0 13C0 3 3 0 13 0s13 3 13 13-3 13-13 13S0 23 0 13z" fill="var(--ink)" /><rect x="6.500" y="6.500" width="5.800" height="13" rx="2.200" fill="var(--inv)" /><rect x="13.700" y="13.700" width="5.800" height="5.800" rx="2.200" fill="var(--inv)" /></svg>;
 export const Tick = () => <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="var(--inv)" strokeWidth="2" strokeLinecap="round" aria-hidden><path pathLength="1" d="m2.500 6.500 2.200 2.200 4.800-5.200" /></svg>;
 export const Box = ({ on, label, onClick, c = 'var(--ink)' }: { on: boolean; label: string; onClick: () => void; c?: string }) => <button className={`bx ${on ? 'v' : ''}`} role="checkbox" aria-checked={on} aria-label={label} onClick={e => { e.stopPropagation(); pop(e.currentTarget); if (!on) burst(e.currentTarget, c); onClick(); }}><Tick /></button>;
+
+/** Staat op de plek van het vinkje: een afspraak vink je niet af. */
+export const AfsMerk = ({ t }: { t: Task }) => <span className="am" style={tint(t)} title="Afspraak"><I n="afs" s={15} /></span>;
+export const klas = (t: Pick<Task, 'soort'>) => isAfs(t) ? 'afs' : '';
 
 export const Dur = ({ t }: { t: Pick<Task, 'dur' | 'spent' | 'status'> }) => {
   if (t.dur > 6 || t.dur % 1) return <span className="dur num">{duur(minuten(t))}</span>;

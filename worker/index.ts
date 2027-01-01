@@ -193,8 +193,8 @@ async function api(req: Request, env: Env, path: string): Promise<Response> {
     return json({ ok: true });
   }
   if (path === 'due' && req.method === 'GET') {
-    const { results } = await env.DB.prepare(`SELECT id, data->>'title' title, data->>'start' start, data->>'remind' voor FROM items
-      WHERE space = ? AND remind BETWEEN ? AND ? AND deleted = 0`).bind(s.space, Date.now() - 6 * 60_000, Date.now() + 5_000).all();
+    const { results } = await env.DB.prepare(`SELECT id, data->>'title' title, data->>'start' start, (SELECT data->>'remind' FROM items WHERE space = ?1 AND id = 'settings') voor FROM items
+      WHERE space = ?1 AND remind BETWEEN ?2 AND ?3 AND deleted = 0`).bind(s.space, Date.now() - 6 * 60_000, Date.now() + 5_000).all();
     return json({ items: results });
   }
   return fail(404, 'Niet gevonden');

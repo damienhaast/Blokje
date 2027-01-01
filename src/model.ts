@@ -11,13 +11,16 @@ export type Project = { id: string; name: string; area: Area; order: number };
 export type Task = {
   id: string; title: string; project: string | null; area: Area; status: number;
   date: string | null; start: number | null; dur: number; end: string | null; deadline: string | null;
-  repeat: Repeat | null; remind: number | null; note: string; checks: Check[]; spent: number; doneAt: number | null; created: number;
+  repeat: Repeat | null; note: string; checks: Check[]; spent: number; doneAt: number | null; created: number;
+  /** Een afspraak is op een vast moment en gaat vanzelf voorbij; een taak vink je af. Zonder soort is het een taak. */
+  soort?: 'afspraak' | null; waar?: string; met?: string;
 };
 export type Note = { id: string; title: string; project: string | null; note: string; checks: Check[]; created: number };
 /** Een routine. `days` is wat je afvinkte, `on` op welke weekdagen hij hoort (leeg is elke dag), `moment` een plek in MOMENT. */
 export type Habit = { id: string; name: string; days: Record<string, 1>; order: number; on?: number[] | null; moment?: number; area?: Area | null };
 export const MOMENT = ['Hele dag', 'Ochtend', 'Middag', 'Avond'];
-export type Settings = { id: 'settings'; dayStart: number; dayEnd: number };
+export type Settings = { id: 'settings'; dayStart: number; dayEnd: number; /** Minuten vooraf, voor alles met een tijd. */ remind?: number };
+export const VOORAF = 10;
 
 export const STATUS = ['Te doen', 'Bezig', 'Nakijken', 'Testen', 'Klaar'];
 export const KLAAR = 4;
@@ -55,7 +58,7 @@ export const opMoment = (a: Habit, b: Habit) => (a.moment || 9) - (b.moment || 9
 export const uid = () => crypto.randomUUID();
 export const newTask = (o: Partial<Task> = {}): Task => ({
   id: uid(), title: '', project: null, area: 'prive', status: 0, date: null, start: null, dur: 2, end: null, deadline: null,
-  repeat: null, remind: null, note: '', checks: [], spent: 0, doneAt: null, created: Date.now(), ...o,
+  repeat: null, note: '', checks: [], spent: 0, doneAt: null, created: Date.now(), ...o,
 });
 
 export const nextDate = (d: string, r: Repeat): string => {
@@ -95,8 +98,13 @@ export const successor = (t: Task): Task | null => {
 };
 
 export const progress = (t: Task) => t.status === KLAAR ? 1 : t.checks.length ? t.checks.filter(c => c.d).length / t.checks.length : Math.min(1, t.spent / (t.dur * 1800));
-export const isLate = (t: Task) => !!t.date && t.status !== KLAAR && (t.end ?? t.date) < today();
-export const remindAt = (t: Task) => t.remind == null || !t.date || t.start == null || t.status === KLAAR ? null : stamp(t.date, t.start - t.remind);
+export const isAfs = (t: Pick<Task, 'soort'>) => t.soort === 'afspraak';
+/** Is dit moment voorbij? Zonder tijd pas na de laatste dag. */
+export const geweest = (t: Task, now = Date.now()) => !!t.date && (t.start != null ? stamp(t.date, t.start + minuten(t)) : stamp(addDays(t.end ?? t.date, 1), 0)) <= now;
+/** De status in woorden. */
+export const staat = (t: Task) => !isAfs(t) ? STATUS[t.status] : t.status === KLAAR ? 'Geweest' : 'Afspraak';
+export const isLate = (t: Task) => !isAfs(t) && !!t.date && t.status !== KLAAR && (t.end ?? t.date) < today();
+export const remindAt = (t: Task, s: Settings) => !t.date || t.start == null || t.status === KLAAR ? null : stamp(t.date, t.start - (s.remind ?? VOORAF));
 
 /** Eerste vrije plek binnen de dagtijden. Werk komt niet in het weekend. */
 export const freeSlot = (tasks: Task[], t: Task, area: Area, s: Settings): { date: string; start: number } | null => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KLAAR } from './model.ts';
+import { isAfs, KLAAR } from './model.ts';
 import { closeItem, getUi, go, openItem, setUi, stopFocus, useData, useUi, type View } from './store.ts';
 import { today } from './dates.ts';
 import { Agenda, dragIn, step, useSmall } from './Agenda.tsx';
@@ -21,7 +21,7 @@ const useTray = () => { const d = useData(), { area } = useUi(); return d.tasks.
 const FocusPill = () => { const el = useElapsed(), d = useData(), t = el && d.byId.get(el.id); return t && el ? <div className="fp"><button onClick={() => openItem(t.id)}><b className="num">{klok(t.spent + el.sec)}</b><span className="el">{t.title || 'Naamloos'}</span></button><button className="ib" aria-label="Pauze" onClick={stopFocus}><I n="pause" s={16} /></button></div> : null; };
 
 const Side = () => {
-  const d = useData(), { view, project, cat, area } = useUi(), tray = useTray(), s = useSync(), open = d.tasks.filter(t => t.status !== KLAAR), drag = useDrag();
+  const d = useData(), { view, project, cat, area } = useUi(), tray = useTray(), s = useSync(), open = d.tasks.filter(t => !isAfs(t) && t.status !== KLAAR), drag = useDrag();
   const [pShut, foldP] = useFold('projecten'), [tShut, foldT] = useFold('inplannen'), cards = useLeaving(tray, t => t.id);
   const nv = (v: View, i: IconName, l: string, n?: number) => <button key={v} className={`nv ${view === v && !project && !cat ? 'on' : ''}`} aria-current={view === v && !project && !cat ? 'page' : undefined} onClick={() => go(v)}><I n={i} s={17} />{l}{!!n && <em key={n}>{n}</em>}</button>;
   return <nav className="side" aria-label="Menu">

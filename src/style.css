@@ -189,3 +189,12 @@ div.late .tn{flex:1 1 55%}div.late .row{width:100%;padding:0 0 8px 22px}
 .hab .el{min-width:0}.hab.af .el{color:var(--mut)}.hw .vrij:not(.on){background:none;box-shadow:none;opacity:.5}.ticks .vrij{opacity:.3}
 .hb .tn .el{display:block;font-weight:600;font-size:16px}.hb .tn small{display:flex;align-items:center;gap:6px}.hb .tn .sq{width:9px;height:9px}
 .side .catg .nvr .nv{padding-left:36px}
+
+/* Afspraken: vol van kleur, want ze staan vast. Taken blijven licht. */
+.ev.afs,.bar.afs,.chip.afs,.tb.afs{background:var(--fg);color:var(--bg)}.afs.klaar b,.afs.klaar .el{text-decoration:none}.tb.afs>svg{margin:0 1px;opacity:.85}
+.ev .waar{display:block;opacity:.85}.ev.virt.afs{opacity:.8}
+.am{width:24px;height:24px;margin:0 -2px;border-radius:8px;background:var(--fg);color:var(--bg);display:grid;place-items:center;flex:none}.tr.afs.af .tn .el{background:none;text-decoration:none}
+.qs{padding:10px 16px 0}.pp .tekstveld{width:100%;max-width:280px;outline:0;cursor:text}.pp .tekstveld:focus{background:var(--op);box-shadow:inset 0 0 0 1.5px var(--focus),0 0 0 4px var(--gloed)}
+.tools{flex-wrap:wrap}.dh .seg .on{font-weight:500}
+.seg button{white-space:nowrap}.am{margin:0}a.btn{color:inherit;text-decoration:none}.detail .seg{background:light-dark(#f1f2f4,#151618)}
+@media (max-width:860px){.tools>.seg:first-child{flex:1 0 100%}.tools>.seg:first-child button{flex:1}}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../src/parse.ts';
-import { nextDate, occurrences, newTask, reeks, successor, telling } from '../src/model.ts';
+import { geweest, isLate, nextDate, occurrences, newTask, reeks, remindAt, successor, telling } from '../src/model.ts';
 import { weekNo, monday, addMonths } from '../src/dates.ts';
 
 const D = '2027-01-12'; // dinsdag
@@ -55,4 +55,21 @@ test('reeks slaat vrije dagen over', () => {
 });
 test('telling telt alleen geplande dagen', () => {
   assert.deepEqual(telling(ma(['2027-01-04', '2027-01-05', '2027-01-08'], [1, 3, 5]), '2027-01-04', '2027-01-10'), { gedaan: 2, totaal: 3 });
+});
+
+for (const [t, want] of [
+  ['overleg vrijdag 10 tot 12', true], ['tandarts 3 februari half 3', true], ['morgen 10 uur bellen met Halte', true], ['lunch met Sam morgen', true], ['standup elke werkdag 9:00', true],
+  ['overleg voorbereiden morgen', false], ['morgen tandarts bellen', false], ['afspraak maken met de kapper vrijdag', false], ['tandarts', false], ['hardlopen morgen 18:00', false], ['callcenter mailen morgen', false],
+] as const) test(`afspraak? ${t}`, () => assert.equal(parse(t, D, 630).afspraak, want));
+test('een afspraak gaat voorbij en blijft niet liggen', () => {
+  const t = newTask({ soort: 'afspraak', date: '2027-01-12', start: 600, dur: 2 }), om = (h: number, m = 0) => new Date(2027, 0, 12, h, m).getTime();
+  assert.equal(geweest(t, om(10, 59)), false); assert.equal(geweest(t, om(11)), true);
+  assert.equal(geweest({ ...t, start: null }, om(23)), false);
+  const oud = newTask({ date: '2020-01-01' });
+  assert.equal(isLate(oud), true); assert.equal(isLate({ ...oud, soort: 'afspraak' }), false);
+});
+test('herinnering volgt de instelling', () => {
+  const t = newTask({ date: D, start: 600 }), s = { id: 'settings' as const, dayStart: 540, dayEnd: 1020 }, om = (h: number, m: number) => new Date(2027, 0, 12, h, m).getTime();
+  assert.equal(remindAt(t, s), om(9, 50)); assert.equal(remindAt(t, { ...s, remind: 60 }), om(9, 0)); assert.equal(remindAt(t, { ...s, remind: 0 }), om(10, 0));
+  assert.equal(remindAt({ ...t, start: null }, s), null);
 });

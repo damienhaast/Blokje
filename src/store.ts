@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { type Area, CATS, vrijeKleur, type Category, type Habit, type Note, type Project, type Settings, type Task, KLAAR, newTask, remindAt, successor, uid } from './model.ts';
+import { type Area, CATS, vrijeKleur, type Category, type Habit, type Note, type Project, type Settings, type Task, geweest, isAfs, KLAAR, newTask, remindAt, successor, uid } from './model.ts';
 import { today } from './dates.ts';
 
 export type Kind = 'task' | 'project' | 'category' | 'note' | 'habit' | 'settings';
@@ -64,6 +64,8 @@ export const setTask = (id: string, patch: Partial<Task>) => {
   if (patch.project !== undefined && patch.project) t.area = data.pr.get(patch.project)?.area ?? t.area;
   if (t.end && (!t.date || t.end <= t.date || t.start != null)) t.end = null;
   if (t.repeat?.unit === 'maand' && patch.date) t.repeat = { ...t.repeat, dom: +patch.date.slice(8) };
+  // Een verzette afspraak staat weer open. Is hij al geweest, dan sluit rondAf hem zo weer.
+  if (isAfs(t) && ['soort', 'date', 'start', 'dur', 'end', 'repeat'].some(k => k in patch)) patch = { ...patch, status: t.status = 0 };
   if (patch.status !== undefined && patch.status !== old.status) {
     t.doneAt = patch.status === KLAAR ? Date.now() : null;
     if (patch.status === KLAAR) {
@@ -75,6 +77,10 @@ export const setTask = (id: string, patch: Partial<Task>) => {
   }
   save('task', t);
 };
+/** Eén herinneringstijd voor alles. De server kent per blokje een moment, dus wat nog komt gaat opnieuw mee. */
+export const setRemind = (remind: number) => put([{ ...data.settings, remind, kind: 'settings' }, ...data.tasks.filter(t => t.date && t.date >= today() && t.start != null && t.status !== KLAAR).map(t => ({ ...t, kind: 'task' }))] as unknown as Doc[]);
+/** Afspraken die voorbij zijn sluiten vanzelf; een reeks schuift door naar de volgende keer. Wat je open hebt staan blijft met rust. */
+export const rondAf = () => { for (const t of data.tasks) if (isAfs(t) && t.status !== KLAAR && t.id !== ui.open && geweest(t)) setTask(t.id, { status: KLAAR }); };
 export const addTask = (o: Partial<Task>) => { const t = newTask(o); if (t.project) t.area = data.pr.get(t.project)?.area ?? t.area; save('task', t); return t; };
 export const del = (id: string, what = 'Blokje') => { remove(id); toast(`${what} verwijderd`, () => restore(id)); };
 /** De categorie voor iets nieuws: die je nu bekijkt, en anders Privé of de eerste. */
@@ -103,7 +109,7 @@ export const delProject = (id: string) => {
 
 // ---- Voor de synchronisatie
 export const dirtyRecs = (n: number) => [...recs.values()].filter(r => r.dirty).slice(0, n);
-export const wire = (r: Rec) => ({ id: r.id, data: r.data, updated: r.updated, deleted: r.deleted, remind: !r.deleted && r.data.kind === 'task' ? remindAt(r.data as unknown as Task) : null });
+export const wire = (r: Rec) => ({ id: r.id, data: r.data, updated: r.updated, deleted: r.deleted, remind: !r.deleted && r.data.kind === 'task' ? remindAt(r.data as unknown as Task, data.settings) : null });
 export const merge = async (sent: Rec[], incoming: { id: string; data: Doc; updated: number; deleted: 0 | 1 }[]) => {
   const out = new Map<string, Rec>();
   for (const s of sent) { const r = recs.get(s.id); if (r && r.updated === s.updated) { const c = { ...r, dirty: 0 as const }; recs.set(r.id, c); out.set(r.id, c); } }

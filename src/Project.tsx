@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { type Area, type Category, type Habit, KLAAR, KLEUR, MOMENT, type Project, uid, vrijeKleur } from './model.ts';
+import { type Area, type Category, type Habit, isAfs, KLAAR, KLEUR, MOMENT, type Project, uid, vrijeKleur } from './model.ts';
 import { Fold, useFold } from './motion.tsx';
 import { cap, DK } from './dates.ts';
 import { del, delCat, delProject, getData, getUi, go, save, setTask, setUi, standaard, toCat, useData, useUi } from './store.ts';
@@ -16,7 +16,7 @@ export const editRoutine = (h: Habit) => setUi({ edit: { soort: 'routine', id: h
 
 /** Een categorie in het menu. De naam opent alle taken, het pijltje klapt de projecten in of uit. */
 export const CatGroep = ({ c, sheet }: { c: Category; sheet?: boolean }) => {
-  const d = useData(), { project, cat } = useUi(), [shut, fold] = useFold(`cat:${c.id}`), list = d.projects.filter(p => p.area === c.id), open = d.tasks.filter(t => t.status !== KLAAR && t.area === c.id);
+  const d = useData(), { project, cat } = useUi(), [shut, fold] = useFold(`cat:${c.id}`), list = d.projects.filter(p => p.area === c.id), open = d.tasks.filter(t => !isAfs(t) && t.status !== KLAAR && t.area === c.id);
   // Ingeklapt neemt de categorie de markering van het open project over.
   const on = cat === c.id || (shut && list.some(p => p.id === project));
   return <div className="catg"><div className="cath">{list.length ? <button className="ib klap" aria-expanded={!shut} aria-label={`Projecten van ${c.name}`} title={shut ? 'Uitklappen' : 'Inklappen'} onClick={fold}><I n="down" s={15} /></button> : <span className="klap" />}

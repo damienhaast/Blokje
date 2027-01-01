@@ -1,7 +1,7 @@
 import { addDays, dow, dt, iso, monday, DAGEN, MAANDEN } from './dates.ts';
 import type { Repeat } from './model.ts';
 
-export type Parsed = { title: string; date: string | null; start: number | null; dur: number | null; deadline: string | null; repeat: Repeat | null; project: string | null };
+export type Parsed = { title: string; date: string | null; start: number | null; dur: number | null; deadline: string | null; repeat: Repeat | null; project: string | null; afspraak: boolean };
 type P = { id: string; name: string };
 
 const DAY = '(?:maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)';
@@ -39,9 +39,12 @@ export const resolveDate = (raw: string, today: string): string | null => {
   return dayIx(w) >= 0 && w.length > 2 ? next(dayIx(w)) : null;
 };
 
+// Woorden die op een afspraak wijzen, en werkwoorden die er toch een taak van maken: 'overleg voorbereiden', 'tandarts bellen'.
+const AFS = re('afspraak|overleg|meeting|vergadering|bespreking|gesprek|call|videocall|stand-?up|sollicitatie|interview|presentatie|workshop|tandarts|huisarts|dokter|kapper|fysio|ziekenhuis|borrel|verjaardag|feest(?:je)?|concert|etentje|bellen\\s+met|(?:lunch|lunchen|koffie|eten|diner|afspreken|bijpraten)\\s+(?:met|bij)|1[- ]op[- ]1|één[- ]op[- ]één');
+const DOEN = re('voorbereiden|maken|plannen|inplannen|regelen|verzetten|afzeggen|mailen|uitwerken|schrijven|sturen|versturen|boeken|kopen|notulen|bellen(?!\\s+met)');
 export function parse(text: string, today: string, now: number, projects: P[] = []): Parsed {
   let s = ` ${text} `;
-  const out: Parsed = { title: '', date: null, start: null, dur: null, deadline: null, repeat: null, project: null };
+  const out: Parsed = { title: '', date: null, start: null, dur: null, deadline: null, repeat: null, project: null, afspraak: false };
   const take = (pattern: string, fn: (m: RegExpMatchArray) => boolean | void) => {
     const m = s.match(re(pattern));
     if (!m || fn(m) === false) return false;
@@ -117,6 +120,8 @@ export function parse(text: string, today: string, now: number, projects: P[] = 
   if (out.repeat?.unit === 'maand') out.repeat.dom = dt(out.date!).getDate();
 
   const t = s.replace(/\s+/g, ' ').trim().replace(/\s+(op|om|van|en)$/i, '').replace(/^(op|om)\s+/i, '');
+  // Zonder moment is het nog iets om te regelen, dus een taak.
+  out.afspraak = !!out.date && AFS.test(t) && !DOEN.test(t);
   out.title = t.charAt(0).toUpperCase() + t.slice(1);
   return out;
 }

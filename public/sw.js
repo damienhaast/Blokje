@@ -58,8 +58,8 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   try { const t = await token(); if (t) items = (await (await fetch('/api/due', { headers: { authorization: 'Bearer ' + t } })).json()).items ?? []; } catch {}
   if (!items.length) return self.registration.showNotification('Blokje', { body: 'Er begint zo iets in je agenda.', icon: '/icon-192.png', tag: 'blokje' });
   for (const i of items) {
-    const m = Number(i.start), tijd = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-    await self.registration.showNotification(i.title || 'Naamloos blokje', { body: Number(i.voor) ? `Begint om ${tijd}, over ${i.voor} min` : `Begint nu, ${tijd}`, icon: '/icon-192.png', badge: '/badge.png', tag: i.id, data: i.id });
+    const m = Number(i.start), v = Number(i.voor), over = v === 1440 ? '' : v >= 60 ? `, over ${v / 60} uur` : `, over ${v} min`, tijd = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    await self.registration.showNotification(i.title || 'Naamloos blokje', { body: v ? `Begint ${v === 1440 ? 'morgen ' : ''}om ${tijd}${over}` : `Begint nu, ${tijd}`, icon: '/icon-192.png', badge: '/badge.png', tag: i.id, data: i.id });
   }
 })()));
 self.addEventListener('notificationclick', e => {

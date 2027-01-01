@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { dirtyRecs, dropEmptySeed, getData, getMeta, markAllDirty, merge, setMeta, whenDirty, wipe, wire } from './store.ts';
-import { remindAt } from './model.ts';
+import { dirtyRecs, dropEmptySeed, getData, getMeta, markAllDirty, merge, rondAf, setMeta, setRemind, whenDirty, wipe, wire } from './store.ts';
+import { remindAt, VOORAF } from './model.ts';
 import { vraag } from './Kies.tsx';
 import { hm } from './dates.ts';
 
@@ -18,6 +18,8 @@ const call = async (path: string, method = 'GET', body?: unknown) => {
   return j;
 };
 
+// Alleen als dit apparaat bij is, anders overschrijf je een afspraak die je ergens anders net verzette.
+const sluit = () => { if (!document.hidden && !running && (!st.token || st.status === 'goed')) { rondAf(); if (st.token && getData().settings.remind === undefined) setRemind(VOORAF); } };
 let running = false, again = false, timer = 0;
 export const syncNow = async (): Promise<void> => {
   if (!st.token) return;
@@ -35,7 +37,7 @@ export const syncNow = async (): Promise<void> => {
   } catch (e) {
     if ((e as { status?: number }).status === 401) { await setMeta('token', undefined); set({ token: null, status: 'uit', push: false }); }
     else set({ status: navigator.onLine && (e as { status?: number }).status ? 'fout' : 'offline' });
-  } finally { running = false; if (again) { again = false; void syncNow(); } }
+  } finally { running = false; sluit(); if (again) { again = false; void syncNow(); } }
 };
 const soon = () => { clearTimeout(timer); timer = window.setTimeout(() => void syncNow(), 900); };
 
@@ -120,7 +122,7 @@ const tick = async () => {
   if (localStorage.getItem('meldingen') !== '1' || !canNotify() || Notification.permission !== 'granted') return;
   const now = Date.now();
   for (const t of getData().tasks) {
-    const at = remindAt(t);
+    const at = remindAt(t, getData().settings);
     if (at == null || at > now || at < now - 90_000 || shown.has(t.id + at)) continue;
     shown.add(t.id + at);
     await (await navigator.serviceWorker.ready).showNotification(t.title || 'Naamloos blokje', { body: `Begint om ${hm(t.start!)}`, icon: '/icon-192.png', tag: t.id, data: t.id });
@@ -129,10 +131,10 @@ const tick = async () => {
 
 export const startSync = async () => {
   whenDirty(soon);
-  setInterval(() => void tick(), 20_000);
+  setInterval(() => { void tick(); sluit(); }, 20_000);
   const token = (await getMeta<string>('token')) ?? null, account = (await getMeta<Account>('account')) ?? null;
   set({ token, account, push: canNotify() && Notification.permission === 'granted' && !!localStorage.getItem('meldingen') });
-  void syncNow(); upgradePush();
+  void syncNow(); upgradePush(); sluit();
   addEventListener('online', () => { void syncNow(); upgradePush(); });
   addEventListener('offline', () => { if (st.token) set({ status: 'offline' }); });
   document.addEventListener('visibilitychange', () => void syncNow());
