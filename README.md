@@ -46,3 +46,7 @@ Online zetten: `npx wrangler secret put VAPID_JWK` (de waarde uit `.dev.vars`) e
 ## Privacy
 
 Van je account bewaart de server je naam en het openbare deel van je passkey. Geen e-mailadres, geen wachtwoord. Een apparaat krijgt een eigen sleutel, waarvan de server alleen een hash bewaart. Koppelen gaat met een code die tien minuten en één keer werkt. Je gegevens staan leesbaar in je eigen D1-database, niet versleuteld van begin tot eind. Verwijder je je account in Instellingen, dan verdwijnt alles van de server. Een passkey hoort bij het webadres: op een ander adres maak je een nieuw account.
+
+## Iconen
+
+[UIcons by Flaticon](https://www.flaticon.com/uicons), Regular Rounded. De gebruikte vormen staan in `src/iconen.ts`, zodat de app niets van buiten laadt.
