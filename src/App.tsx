@@ -17,7 +17,7 @@ import { AreaSeg, Dur, I, Logo, Planned, plek, tint, type IconName } from './ui.
 const NAV: [View, IconName, string][] = [['vandaag', 'sun', 'Vandaag'], ['agenda', 'cal', 'Agenda'], ['taken', 'task', 'Taken'], ['notities', 'note', 'Notities']];
 const PAGE = { agenda: Agenda, vandaag: Vandaag, taken: Taken, notities: Notities, gewoontes: Routines, terugblik: Terugblik, instellingen: Instellingen };
 
-const useTray = () => { const d = useData(), { area } = useUi(); return d.tasks.filter(t => !t.date && t.status !== KLAAR && (area === 'alles' || !d.cat.has(area) || t.area === area)).sort((a, b) => (a.deadline ?? 'z') < (b.deadline ?? 'z') ? -1 : a.deadline === b.deadline ? b.created - a.created : 1); };
+const useTray = () => { const d = useData(), { area } = useUi(); return d.tasks.filter(t => !t.date && t.status !== KLAAR && (area === 'alles' || !d.cat.has(area) || t.area === area)).sort((a, b) => b.created - a.created); };
 const FocusPill = () => { const el = useElapsed(), d = useData(), t = el && d.byId.get(el.id); return t && el ? <div className="fp"><button onClick={() => openItem(t.id)}><b className="num">{klok(t.spent + el.sec)}</b><span className="el">{t.title || 'Naamloos'}</span></button><button className="ib" aria-label="Pauze" onClick={stopFocus}><I n="pause" s={16} /></button></div> : null; };
 
 const Side = () => {

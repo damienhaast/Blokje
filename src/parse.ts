@@ -72,8 +72,9 @@ export function parse(text: string, today: string, now: number, projects: P[] = 
     else if (/^maand(en)?$/.test(u)) out.repeat = { unit: 'maand', n };
     else out.repeat = { unit: 'week', n, days: u.split(/\s*,\s*|\s+en\s+/).map(dayIx) };
   });
-  take(`(?:uiterlijk|deadline|vóór|voor)\\s+(?:op\\s+)?(${DATE})`, m => { out.deadline = resolveDate(m[1], today); return !!out.deadline; });
-  take(`(?:op\\s+)?(${DATE})`, m => {
+  // Bij een herhaling is dit de laatste keer, anders gewoon de dag.
+  if (out.repeat) take(`(?:tot\\s+en\\s+met|t/m|tot|uiterlijk|vóór|voor|laatste\\s+keer)\\s+(?:op\\s+)?(${DATE})`, m => { out.deadline = resolveDate(m[1], today); return !!out.deadline; });
+  take(`(?:(?:uiterlijk|deadline|vóór|voor)\\s+)?(?:op\\s+)?(${DATE})`, m => {
     out.date = resolveDate(m[1], today);
     part = m[1].toLowerCase().match(/(ochtend|middag|avond)$/)?.[1] ?? part;
     return !!out.date;

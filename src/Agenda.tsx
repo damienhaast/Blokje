@@ -4,9 +4,12 @@ import { type Task, isAfs, KLAAR, occurrences, progress, staat, minuten } from '
 import { addTask, closeItem, getUi, openItem, setTask, setUi, useData, useUi, type Mode, standaard } from './store.ts';
 import { locate, setDrag, setLocator, startDrag, useDrag, type Spot } from './drag.ts';
 import { AreaSeg, I, klas, kleur, Menu, Seg, tint } from './ui.tsx';
+import { useVeeg } from './veeg.ts';
 import { carry, Slide, Thumb, useLeaving, usePresence } from './motion.tsx';
 
 const H = 60;
+// Waar je was gebleven, zodat wisselen tussen dag, week en maand niet verspringt.
+let hoogte: number | null = null;
 /** Van een link alleen de site, anders de plek zelf. */
 export const waarKort = (s: string) => /^https?:\/\//i.test(s) ? 'Online' : s;
 type Ev = { t: Task; virt: boolean; date: string };
@@ -129,7 +132,7 @@ export const DayGrid = ({ days, header = true }: { days: string[]; header?: bool
   const [fresh, setFresh] = useState<{ date: string; a: number; b: number } | null>(null);
   const bars = lanes(evs.filter(e => e.t.start == null), from, n), rows = Math.max(1, ...bars.map(b => b.row + 1));
 
-  useLayoutEffect(() => { box.current!.scrollTop = Math.max(0, (days.includes(t0) ? Math.min(8, Math.floor(nowMin() / 60) - 1) : 8) * H - 12); }, []);
+  useLayoutEffect(() => { box.current!.scrollTop = hoogte ?? Math.max(0, (days.includes(t0) ? Math.min(8, Math.floor(nowMin() / 60) - 1) : 8) * H - 12); }, []);
   useEffect(() => {
     const at = (x: number, y: number): Spot | null => {
       const b = box.current!.getBoundingClientRect(), g = grid.current!.getBoundingClientRect(), k = band.current!.getBoundingClientRect();
@@ -161,7 +164,7 @@ export const DayGrid = ({ days, header = true }: { days: string[]; header?: bool
   };
   const cols = { gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` };
   const spots = days.flatMap((d, day) => columns(evs.filter(e => e.t.start != null && e.date === d)).map(c => ({ ...c, day })));
-  return <div className="cal" ref={box}>
+  return <div className="cal" ref={box} onScroll={e => { hoogte = e.currentTarget.scrollTop; }}>
     <div className="top">
       {header && <Slide k={from} className="heads"><div style={cols}>{days.map(d => <div key={d} className={d === t0 ? 'nu' : ''}><button className={`day ${d === t0 ? 'on' : ''}`} aria-label={dag(d)} onClick={() => setUi({ mode: 'dag', anchor: d })}>{DK[dow(d)]} <b>{dt(d).getDate()}</b></button></div>)}</div></Slide>}
       <div className="band" ref={band}>
@@ -214,13 +217,14 @@ const Strip = ({ anchor, n }: { anchor: string; n: number }) => {
     <div className="thin" style={{ height: bars.length ? (Math.max(...bars.map(b => b.row)) + 1) * 13 : 0 }}>{bars.map(b => <i key={evKey(b.e)} style={{ background: kleur(b.e.t)[0], top: b.row * 13, left: `calc(${b.a / 7 * 100}% + 3px)`, width: `calc(${(b.b - b.a + 1) / 7 * 100}% - 6px)` }} />)}</div></Slide></div>;
 };
 
-export const step = (dir: 1 | -1) => { const { mode, anchor } = getUi(); setUi({ anchor: mode === 'dag' ? addDays(anchor, dir) : mode === 'week' ? addDays(anchor, 7 * dir) : addMonths(`${anchor.slice(0, 8)}01`, dir) }); };
+export const step = (dir: 1 | -1) => { const { mode, anchor } = getUi(); setUi({ anchor: mode === 'dag' ? addDays(anchor, dir) : mode === 'week' ? addDays(anchor, (matchMedia('(max-width: 860px)').matches ? 3 : 7) * dir) : addMonths(`${anchor.slice(0, 8)}01`, dir) }); };
 export const Agenda = () => {
   const { mode, anchor } = useUi(), small = useSmall(), t0 = today();
   const days = mode === 'dag' ? [anchor] : small ? range(anchor, 3) : range(monday(anchor), 7);
   const mid = mode === 'week' && !small ? addDays(monday(anchor), 3) : anchor, year = mid.slice(0, 4) === t0.slice(0, 4) ? '' : ` ${mid.slice(0, 4)}`;
   const here = mode === 'maand' ? anchor.slice(0, 7) === t0.slice(0, 7) : days.includes(t0), [back, leaving] = usePresence(!here, 260);
-  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const veld = useRef<HTMLDivElement>(null);
+  useVeeg(veld, { staand: () => getUi().mode === 'maand', stap: step });
   const views = <Seg<Mode> label="Weergave" value={mode} options={[['dag', 'Dag'], ['week', small ? '3 dagen' : 'Week'], ['maand', 'Maand']]} onChange={v => setUi({ mode: v })} />;
   return <section className="agenda">
     <header className="bar-top">
@@ -233,6 +237,6 @@ export const Agenda = () => {
       {!small && <button className="btn k" aria-label="Nieuw blokje" onClick={() => setUi({ quick: 'nieuw' })}><I n="plus" s={16} /><span className="lb">Nieuw blokje</span></button>}
     </header>
     {small && mode !== 'maand' && <Strip anchor={anchor} n={days.length} />}
-    {mode === 'maand' ? <div className="mveeg" onTouchStart={e => { swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }} onTouchEnd={e => { const s = swipe.current; if (!s || !small) return; const dx = e.changedTouches[0].clientX - s.x; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.changedTouches[0].clientY - s.y)) step(dx < 0 ? 1 : -1); }}><Month anchor={anchor} /></div> : <DayGrid key={mode + small} days={days} header={!small || mode === 'week'} />}
+    <div className="mveeg" ref={veld}>{mode === 'maand' ? <Month anchor={anchor} /> : <DayGrid key={mode + small} days={days} header={!small || mode === 'week'} />}</div>
   </section>;
 };

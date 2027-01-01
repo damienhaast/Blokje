@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { addDays, cap, diff, dow, dt, duur, hm, kort, nowMin, today } from './dates.ts';
-import { freeSlot, geweest, isAfs, KLAAR, minuten, STATUS, uid, type Check, type Note, type Repeat, type Task } from './model.ts';
+import { freeSlot, geweest, isAfs, KLAAR, laatste, minuten, STATUS, uid, type Check, type Note, type Repeat, type Task } from './model.ts';
 import { addTask, closeItem, del, getData, remove, save, setTask, startFocus, stopFocus, toast, useData, useFocus, useUi } from './store.ts';
 import { repeatText } from './Quick.tsx';
 import { CatKeuze, Datum, Lijst, ProjectKeuze, Tijd } from './Kies.tsx';
@@ -63,9 +63,10 @@ const TaskPage = ({ t }: { t: Task }) => {
         {afs && <><span>Waar</span><div className="row"><input className="veld tekstveld" value={t.waar ?? ''} aria-label="Waar" placeholder="Plek of link" maxLength={500} onChange={e => set({ waar: e.target.value })} />{link && <a className="btn sm" href={link} target="_blank" rel="noreferrer">Open</a>}</div>
           <span>Met</span><input className="veld tekstveld" value={t.met ?? ''} aria-label="Met wie" placeholder="Met wie" maxLength={200} onChange={e => set({ met: e.target.value })} /></>}
         <span>Duur</span><div className="row"><button className="ib rand" aria-label="Korter" disabled={minuten(t) <= 15} onClick={() => set({ dur: (Math.ceil(minuten(t) / 15) - 1) / 2 })}>−</button><b className="num duur">{duur(minuten(t))}</b><button className="ib rand" aria-label="Langer" disabled={minuten(t) >= 1440 - (t.start ?? 0)} onClick={() => set({ dur: (Math.floor(minuten(t) / 15) + 1) / 2 })}>+</button></div>
-        <span>Deadline</span><Datum label="Deadline" value={t.deadline} empty="Geen" none="Geen deadline" onChange={deadline => set({ deadline })} />
+        {!t.repeat && t.deadline && <><span>Oude deadline</span><div className="row"><b className="num duur">{kort(t.deadline)}</b><button className="ib" aria-label="Oude deadline wissen" onClick={() => set({ deadline: null })}><I n="x" s={14} /></button></div></>}
         {t.date && <><span>Herhalen</span><Lijst label="Herhalen" value={repKey(t.repeat)} options={[...(repKey(t.repeat) === 'eigen' ? [['eigen', cap(repeatText(t.repeat!))] as [string, string]] : []), ...REPEATS.map(r => [r[0], r[1]] as [string, string])]} onChange={v => { const r = REPEATS.find(x => x[0] === v); if (r) set({ repeat: r[2](t) }); }} /></>}
         {t.repeat?.unit === 'week' && <><span /><div className="wd" role="group" aria-label="Dagen">{[1, 2, 3, 4, 5, 6, 0].map(x => { const on = t.repeat!.days?.includes(x) ?? false; return <button key={x} aria-pressed={on} className={on ? 'on' : ''} onClick={() => { const days = on ? t.repeat!.days!.filter(y => y !== x) : [...(t.repeat!.days ?? []), x]; if (days.length) set({ repeat: { ...t.repeat!, days } }); }}>{['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'][x]}</button>; })}</div></>}
+        {t.repeat && t.date && <><span>Laatste keer</span><Datum label="Laatste keer" min={t.date} value={laatste(t)} empty="Geen einde" none="Geen einde" onChange={deadline => set({ deadline })} /></>}
       </div>
       <Grow value={t.note} onChange={v => set({ note: v })} className="note" placeholder="Notities" aria-label="Notities" />
       <Checks list={t.checks} onChange={checks => set({ checks })} />

@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cap, duur, hm, kort, nowMin, today, DK } from './dates.ts';
 import { parse } from './parse.ts';
-import { isAfs, minuten, type Repeat } from './model.ts';
+import { isAfs, laatste, minuten, nextDate, type Repeat, type Task } from './model.ts';
 import { addTask, getUi, openItem, setUi, standaard, toast, useData, useUi } from './store.ts';
 import { AfsMerk, I, Pie, plek, Seg, Sq, tint } from './ui.tsx';
 import { Thumb } from './motion.tsx';
 
 export const repeatText = (r: Repeat) => r.unit === 'werkdag' ? 'elke werkdag' : r.days?.length ? `${r.n > 1 ? `om de ${r.n} weken` : 'elke'} ${r.days.map(d => DK[d]).join(', ')}`
   : r.n === 1 ? `elke ${r.unit}` : `elke ${r.n} ${{ dag: 'dagen', week: 'weken', maand: 'maanden', werkdag: '' }[r.unit]}`;
+
+/** De herhaling in woorden, met het einde erbij. */
+export const herhaalt = (t: Task) => { const tot = laatste(t); return repeatText(t.repeat!) + (!tot ? '' : nextDate(t.date!, t.repeat!) > tot ? ', laatste keer' : `, t/m ${kort(tot)}`); };
 
 export const Quick = () => {
   const { quick: now } = useUi(), last = useRef<'nieuw' | 'zoek'>('nieuw'), quick = now ?? last.current; last.current = quick;
@@ -31,7 +34,7 @@ export const Quick = () => {
     toast(t.date ? `${afs ? 'Afspraak' : 'Ingepland'}: ${kort(t.date)}${t.start != null ? ` ${hm(t.start)}` : ''}` : 'Staat bij Nog inplannen');
   };
   const run = (i: number) => { if (i === at) create(); else { const h = hits[makeFirst ? i - 1 : i]; if (h) { setUi({ quick: null }); openItem(h.id); } } };
-  const chips = [p.date && cap(kort(p.date)) + (p.start != null ? ` ${hm(p.start)}` : ''), p.dur && duur(minuten({ dur: p.dur })), p.repeat && cap(repeatText(p.repeat)), p.deadline && `Deadline ${kort(p.deadline)}`].filter(Boolean) as string[];
+  const chips = [p.date && cap(kort(p.date)) + (p.start != null ? ` ${hm(p.start)}` : ''), p.dur && duur(minuten({ dur: p.dur })), p.repeat && cap(repeatText(p.repeat)), p.deadline && `T/m ${kort(p.deadline)}`].filter(Boolean) as string[];
   const maak = q.trim() && <button key="maak" className={`opt ${cur === at ? 'cur' : ''}`} onClick={create} onPointerMove={() => setIx(at)}><span className="plus"><I n="plus" s={16} /></span><span className="el"><b>{p.title || 'Geef het nog een naam'}</b></span><span className="tag" style={tint({ project, area })}>{plek({ project, area }, d)}</span>{chips.map(c => <span key={c} className="tag">{c}</span>)}</button>;
   return <dialog ref={dlg} className="quick" aria-label="Nieuw blokje of zoeken" onClose={() => { if (getUi().quick) setUi({ quick: null }); }} onClick={e => { if (e.target === dlg.current) setUi({ quick: null }); }}>
     <div className="qi"><I n={makeFirst ? 'plus' : 'search'} s={20} /><input value={q} onChange={e => { setQ(e.target.value); setIx(0); }} aria-label={makeFirst ? 'Wat wil je doen?' : 'Zoeken'} placeholder={makeFirst ? 'Nieuw blokje' : 'Zoek in blokjes en notities'} enterKeyHint={makeFirst ? 'done' : 'search'}

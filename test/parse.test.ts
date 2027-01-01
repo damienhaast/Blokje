@@ -8,7 +8,7 @@ const D = '2027-01-12'; // dinsdag
 const ps = [{ id: 'h', name: 'Merkgids Halte' }, { id: 'n', name: 'Website Noordzij' }];
 const cases: [string, object][] = [
   ['Morgen 10 uur bellen met Halte', { title: 'Bellen met Halte', date: '2027-01-13', start: 600, project: 'h' }],
-  ['factuur sturen voor vrijdag', { title: 'Factuur sturen', deadline: '2027-01-15', date: null }],
+  ['factuur sturen voor vrijdag', { title: 'Factuur sturen', deadline: null, date: '2027-01-15' }],
   ['hardlopen elke ma en do om 18:00', { title: 'Hardlopen', date: '2027-01-14', start: 1080, repeat: { unit: 'week', n: 1, days: [1, 4] } }],
   ['overleg vrijdag 10 tot 12', { title: 'Overleg', date: '2027-01-15', start: 600, dur: 4 }],
   ['overleg 13:00-14:30', { title: 'Overleg', date: D, start: 780, dur: 3 }],
@@ -25,6 +25,8 @@ const cases: [string, object][] = [
   ['Boek van 12 hoofdstukken', { title: 'Boek van 12 hoofdstukken', date: null, start: null }],
   ['apk 31/2', { title: 'Apk 31/2', date: null }],
   ['ideeën voor de badkamer', { title: 'Ideeën voor de badkamer', date: null, deadline: null }],
+  ['hardlopen elke ma en do tot 5 februari', { title: 'Hardlopen', deadline: '2027-02-05', date: '2027-01-14' }],
+  ['pillen elke dag 9:00 t/m vrijdag', { title: 'Pillen', deadline: '2027-01-15', start: 540 }],
   ['maandag', { title: '', date: '2027-01-18' }],
 ];
 for (const [t, want] of cases) test(t, () => {
@@ -81,4 +83,11 @@ test('weekdoel telt per week, op welke dag dan ook', () => {
   assert.equal(reeks({ ...h, days: { ...h.days, [D]: 1 as const } }, D), 2);
   assert.deepEqual(telling(h, '2027-01-04', '2027-01-10'), { gedaan: 2, totaal: 2 });
   assert.deepEqual(telling(h, '2027-01-11', D), { gedaan: 1, totaal: 2 });
+});
+
+test('een herhaling stopt na de laatste keer', () => {
+  const t = newTask({ id: 'x', date: '2099-01-01', repeat: { unit: 'dag', n: 1 }, deadline: '2099-01-03' });
+  assert.deepEqual(occurrences(t, '2099-01-01', '2099-01-09'), ['2099-01-02', '2099-01-03']);
+  const b = successor(t)!, c = successor(b)!;
+  assert.equal(b.deadline, '2099-01-03'); assert.equal(c.date, '2099-01-03'); assert.equal(successor(c), null);
 });

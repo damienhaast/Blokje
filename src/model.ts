@@ -10,7 +10,9 @@ export type Check = { id: string; t: string; d: boolean };
 export type Project = { id: string; name: string; area: Area; order: number };
 export type Task = {
   id: string; title: string; project: string | null; area: Area; status: number;
-  date: string | null; start: number | null; dur: number; end: string | null; deadline: string | null;
+  date: string | null; start: number | null; dur: number; end: string | null;
+  /** De laatste keer van een herhaling. Bij iets zonder herhaling kan hier nog een deadline van vroeger staan. */
+  deadline: string | null;
   repeat: Repeat | null; note: string; checks: Check[]; spent: number; doneAt: number | null; created: number;
   /** Een afspraak is op een vast moment en gaat vanzelf voorbij; een taak vink je af. Zonder soort is het een taak. */
   soort?: 'afspraak' | null; waar?: string; met?: string;
@@ -81,10 +83,13 @@ export const nextDate = (d: string, r: Repeat): string => {
   return addDays(d, 7 * r.n);
 };
 
+/** Tot en met wanneer dit herhaalt, of null als er geen einde is. */
+export const laatste = (t: Task) => t.repeat && t.date && t.deadline && t.deadline >= t.date ? t.deadline : null;
+
 /** Toekomstige herhalingen van een open taak binnen [from, to], zonder de taak zelf. */
 export const occurrences = (t: Task, from: string, to: string): string[] => {
   if (!t.repeat || !t.date || t.status === KLAAR) return [];
-  const out: string[] = [];
+  const out: string[] = [], tot = laatste(t); if (tot && tot < to) to = tot;
   let d = nextDate(t.date, t.repeat);
   for (let i = 0; d <= to && i < 800; i++) { if (d >= from) out.push(d); d = nextDate(d, t.repeat); }
   return out;
@@ -95,9 +100,10 @@ export const successor = (t: Task): Task | null => {
   if (!t.repeat || !t.date) return null;
   let d = nextDate(t.date, t.repeat);
   while (d < today()) d = nextDate(d, t.repeat);
+  const tot = laatste(t); if (tot && d > tot) return null;
   const shift = diff(t.date, d);
   return {
-    ...t, id: `${t.id.split('@')[0]}@${d}`, date: d, end: t.end && addDays(t.end, shift), deadline: t.deadline && addDays(t.deadline, shift),
+    ...t, id: `${t.id.split('@')[0]}@${d}`, date: d, end: t.end && addDays(t.end, shift), deadline: tot,
     status: 0, spent: 0, doneAt: null, checks: t.checks.map(c => ({ ...c, d: false })), created: Date.now(),
   };
 };

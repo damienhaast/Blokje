@@ -9,7 +9,7 @@ import { RoutinesVandaag } from './Routines.tsx';
 import { Bord, naarVandaag, type Kolom } from './Bord.tsx';
 import { Lijst, Tijd } from './Kies.tsx';
 import { klok, planIn, useElapsed } from './Detail.tsx';
-import { repeatText } from './Quick.tsx';
+import { herhaalt } from './Quick.tsx';
 import { useMin, useSmall, waarKort } from './Agenda.tsx';
 import { Fold, useFold, useLeaving } from './motion.tsx';
 import { AfsMerk, Box, Dur, Empty, I, klas, kleur, Logo, Menu, AreaSeg, Pill, Planned, plek, Seg, Sq, Thumb, tint } from './ui.tsx';
@@ -20,9 +20,9 @@ export const Head = ({ title, sub, children }: { title: string; sub?: string; ch
 type RowP = { t: Task; out?: boolean; fresh?: boolean };
 const rij = (out?: boolean, fresh?: boolean) => out ? 'rij-uit' : fresh ? 'rij-in' : '';
 export const Row = ({ t: was, out, fresh }: RowP) => {
-  const d = useData(), t = d.byId.get(was.id) ?? was, late = isLate(t) || (t.deadline && t.deadline < today() && t.status !== KLAAR);
+  const d = useData(), t = d.byId.get(was.id) ?? was, late = isLate(t);
   return <div inert={out} className={`tr ${t.status === KLAAR ? 'af' : ''} ${rij(out, fresh)} ${klas(t)}`}>{isAfs(t) ? <AfsMerk t={t} /> : <Box c={kleur(t)[0]} on={t.status === KLAAR} label={`${t.title || 'Naamloos'} klaar`} onClick={() => toggle(t)} />}
-    <button className="tn" onClick={() => openItem(t.id)}><span className="el">{t.title || 'Naamloos'}</span><small className="mut"><Sq p={t} />{plek(t, d)}{isAfs(t) && [t.waar && waarKort(t.waar), t.met].filter(Boolean).map(x => `, ${x}`).join('')}{t.repeat && <><I n="rep" s={13} />{repeatText(t.repeat)}</>}{t.deadline && <> deadline {kort(t.deadline)}</>}</small></button>
+    <button className="tn" onClick={() => openItem(t.id)}><span className="el">{t.title || 'Naamloos'}</span><small className="mut"><Sq p={t} />{plek(t, d)}{isAfs(t) && [t.waar && waarKort(t.waar), t.met].filter(Boolean).map(x => `, ${x}`).join('')}{t.repeat && <><I n="rep" s={13} />{herhaalt(t)}</>}</small></button>
     {!isAfs(t) && <Pill k={t.status} />}<Dur t={t} /><span className={`when num ${late ? 'late' : 'mut'}`}>{t.end ? `t/m ${kort(t.end)}` : t.date ? `${kort(t.date)}${t.start != null ? ` ${hm(t.start)}` : ''}` : t.status === KLAAR ? '' : <button className="btn sm" onClick={() => planIn(t)}>Plan in</button>}</span></div>;
 };
 
@@ -87,7 +87,7 @@ export const Taken = () => {
     .map(x => ({ ...x, id: `${by}:${x.k}`, head: groups.find(g => g[0] === x.k)![1], tasks: mine.filter(t => key(t) === x.k).sort(sort) } as Kolom)).filter(x => by !== 'datum' || x.tasks.length || x.patch);
   const afs = wat === 'afspraken', wanneer = (t: Task) => t.status === KLAAR || geweest(t) ? 4 : !t.date ? 3 : t.date <= t0 ? 0 : t.date <= addDays(monday(t0), 6) ? 1 : 2;
   const nieuwAfs = () => openItem(addTask({ ...t1, soort: 'afspraak', date: t0 }).id);
-  return <section className={`page ${cols && !afs ? 'breed' : ''}`}>{p ? <header className="ph"><h1><button className="pnaam" title="Project aanpassen" onClick={() => editProject(p)}><Sq p={p.id} />{p.name || 'Naamloos project'}<I n="pen" s={18} /></button><span>{mine.filter(t => t.status !== KLAAR).length} open</span></h1></header>
+  return <section className={`page taken ${cols && !afs ? 'breed' : ''}`}>{p ? <header className="ph"><h1><button className="pnaam" title="Project aanpassen" onClick={() => editProject(p)}><Sq p={p.id} />{p.name || 'Naamloos project'}<I n="pen" s={18} /></button><span>{mine.filter(t => t.status !== KLAAR).length} open</span></h1></header>
     : c ? <header className="ph"><h1><button className="pnaam" title="Categorie aanpassen" onClick={() => editCat(c)}><Sq p={{ project: null, area: c.id }} />{c.name}<I n="pen" s={18} /></button><span>{mine.filter(t => t.status !== KLAAR).length} open</span></h1></header>
     : <Head title="Taken" sub={`${mine.filter(t => t.status !== KLAAR).length} open`}>{small && <Menu><span className="mut">Laat zien</span><AreaSeg /></Menu>}</Head>}
     <div className="row tools"><Seg<'taken' | 'afspraken'> label="Laat zien" value={wat} options={[['taken', 'Taken'], ['afspraken', `Afspraken${afspraken.length ? ` ${afspraken.filter(t => wanneer(t) < 4).length}` : ''}`]]} onChange={setWat} />{afs ? <><div className="sp" /><button className="btn k" onClick={nieuwAfs}><I n="plus" s={16} />Nieuwe afspraak</button></> : <>{small ? <Lijst<Groep> label="Groeperen" cls="filter" value={by} options={opties} onChange={setBy} text={<><span className="mut">Per</span> {opties.find(o => o[0] === by)![1].toLowerCase()}</>} /> : <Seg<Groep> label="Groeperen" value={by} options={opties} onChange={setBy} />}{small && <div className="sp" />}<div className="seg ind" role="group" aria-label="Indeling">{([[false, 'rijen', 'Onder elkaar'], [true, 'kolommen', 'Naast elkaar']] as const).map(([v, i, l]) => <button key={i} aria-label={l} title={l} aria-pressed={cols === v} className={cols === v ? 'on' : ''} onClick={() => kies(v)}><I n={i} s={17} /></button>)}<Thumb /></div>{!small && <><div className="sp" /><button className="btn k" onClick={() => setUi({ quick: 'nieuw' })}><I n="plus" s={16} />Nieuw blokje</button></>}</>}</div>

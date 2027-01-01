@@ -63,6 +63,8 @@ export const setTask = (id: string, patch: Partial<Task>) => {
   const t = { ...old, ...patch };
   if (patch.project !== undefined && patch.project) t.area = data.pr.get(patch.project)?.area ?? t.area;
   if (t.end && (!t.date || t.end <= t.date || t.start != null)) t.end = null;
+  if (old.repeat && !t.repeat) t.deadline = null;
+  if (t.repeat && t.date && t.deadline && t.deadline < t.date) t.deadline = patch.repeat ? null : t.date;
   if (t.repeat?.unit === 'maand' && patch.date) t.repeat = { ...t.repeat, dom: +patch.date.slice(8) };
   // Een verzette afspraak staat weer open. Is hij al geweest, dan sluit rondAf hem zo weer.
   if (isAfs(t) && ['soort', 'date', 'start', 'dur', 'end', 'repeat'].some(k => k in patch)) patch = { ...patch, status: t.status = 0 };
@@ -71,8 +73,8 @@ export const setTask = (id: string, patch: Partial<Task>) => {
     if (patch.status === KLAAR) {
       if (focus?.id === id) { t.spent += Math.floor((Date.now() - focus.since) / 1000); setFocus(null); }
       const next = successor(old);
-      if (next && !recs.has(next.id)) { put([{ ...t, repeat: null, kind: 'task' } as unknown as Doc, { ...next, kind: 'task' } as unknown as Doc]); return; }
-      if (next) t.repeat = null;
+      if (next && !recs.has(next.id)) { put([{ ...t, repeat: null, deadline: null, kind: 'task' } as unknown as Doc, { ...next, kind: 'task' } as unknown as Doc]); return; }
+      if (next) t.repeat = t.deadline = null;
     }
   }
   save('task', t);
