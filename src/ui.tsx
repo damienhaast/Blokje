@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react';
-import { GRIJS, isAfs, KLEUR, minuten, STATUS, type Task } from './model.ts';
-import { getData, setUi, useData, useUi } from './store.ts';
+import { GRIJS, isAfs, KLEUR, minuten, stap, type Task } from './model.ts';
+import { getData, label, setUi, useData, useUi } from './store.ts';
 import { Lijst } from './Kies.tsx';
 import { duur } from './dates.ts';
 import { burst, pop, Thumb } from './motion.tsx';
@@ -29,8 +29,10 @@ export const I = ({ n, s = 18, cls }: { n: IconName; s?: number; cls?: string })
 
 const PIE = ['', 'M8 8V3.600A4.400 4.400 0 0 1 12.400 8z', 'M8 3.600a4.400 4.400 0 0 1 0 8.800z', 'M8 8V3.600A4.400 4.400 0 1 1 3.600 8z'];
 export const Pie = ({ k, s = 15 }: { k: number; s?: number }) => <svg width={s} height={s} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
-  <circle cx="8" cy="8" r="6.600" fill="currentColor" fillOpacity=".14" />{k === 4 ? <path d="m5.300 8.200 2 2 3.500-4" strokeLinecap="round" strokeLinejoin="round" /> : PIE[k] && <path d={PIE[k]} fill="currentColor" stroke="none" />}</svg>;
-export const Pill = ({ k }: { k: number }) => <span className={`pill s${k}`}><Pie k={k} />{STATUS[k]}</span>;
+  <circle cx="8" cy="8" r="6.600" fill="currentColor" fillOpacity=".14" />{k === 4 ? <path d="m5.300 8.200 2 2 3.500-4" strokeLinecap="round" strokeLinejoin="round" /> : k > 4 ? <circle cx="8" cy="8" r="2.600" fill="currentColor" stroke="none" /> : PIE[k] && <path d={PIE[k]} fill="currentColor" stroke="none" />}</svg>;
+/** De kleur van een label; eigen labels wisselen door vier extra kleuren. */
+export const verf = (k: number) => `s${k > 4 ? 5 + (k - 5) % 4 : k}`;
+export const Pill = ({ k: was }: { k: number }) => { const k = stap(was, getData().settings); return <span className={`pill ${verf(k)}`}><Pie k={k} /><span className="el">{label(k)}</span></span>; };
 export const Logo = ({ s = 28 }: { s?: number }) => <svg width={s} height={s} viewBox="0 0 26 26" aria-hidden><path d="M0 13C0 3 3 0 13 0s13 3 13 13-3 13-13 13S0 23 0 13z" fill="var(--ink)" /><rect x="6.500" y="6.500" width="5.800" height="13" rx="2.200" fill="var(--inv)" /><rect x="13.700" y="13.700" width="5.800" height="5.800" rx="2.200" fill="var(--inv)" /></svg>;
 export const Tick = () => <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="var(--inv)" strokeWidth="2" strokeLinecap="round" aria-hidden><path pathLength="1" d="m2.500 6.500 2.200 2.200 4.800-5.200" /></svg>;
 export const Box = ({ on, label, onClick, c = 'var(--ink)' }: { on: boolean; label: string; onClick: () => void; c?: string }) => <button className={`bx ${on ? 'v' : ''}`} role="checkbox" aria-checked={on} aria-label={label} onClick={e => { e.stopPropagation(); pop(e.currentTarget); if (!on) burst(e.currentTarget, c); onClick(); }}><Tick /></button>;
@@ -39,11 +41,7 @@ export const Box = ({ on, label, onClick, c = 'var(--ink)' }: { on: boolean; lab
 export const AfsMerk = ({ t }: { t: Task }) => <span className="am" style={tint(t)} title="Afspraak"><I n="afs" s={15} /></span>;
 export const klas = (t: Pick<Task, 'soort'>) => isAfs(t) ? 'afs' : '';
 
-export const Dur = ({ t }: { t: Pick<Task, 'dur' | 'spent' | 'status'> }) => {
-  if (t.dur > 6 || t.dur % 1) return <span className="dur num">{duur(minuten(t))}</span>;
-  const done = t.status === 4 ? t.dur : Math.floor(t.spent / 1800);
-  return <span className="dur" title={`${t.dur} × 30 min`}>{Array.from({ length: t.dur }, (_, i) => <u key={i} className={done && i >= done ? 'o' : ''} />)}</span>;
-};
+export const Dur = ({ t }: { t: Pick<Task, 'dur'> }) => <span className="dur num">{duur(minuten(t))}</span>;
 // Elke kleur heeft een lichte en een donkere vorm; de browser kiest.
 const PAINT = KLEUR.map(([c, bg, fg]) => [`light-dark(${c}, color-mix(in oklab, ${c} 88%, #fff))`, `light-dark(${bg}, color-mix(in oklab, ${c} 27%, #1d1e21))`, `light-dark(${fg}, color-mix(in oklab, ${c} 38%, #fff))`]);
 export const paint = (i: number) => { const [c, bg, fg] = PAINT[i] ?? PAINT[GRIJS]; return { '--c': c, '--bg': bg, '--fg': fg } as React.CSSProperties; };

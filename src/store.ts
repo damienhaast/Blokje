@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { type Area, CATS, vrijeKleur, type Category, type Habit, type Note, type Project, type Settings, type Task, geweest, isAfs, KLAAR, newTask, remindAt, successor, uid } from './model.ts';
+import { type Area, CATS, vrijeKleur, type Category, type Habit, type Note, type Project, type Settings, type Task, geweest, isAfs, KLAAR, labelNaam, labels, type Label, newTask, remindAt, stap, STATUS, successor, uid } from './model.ts';
 import { today } from './dates.ts';
 
 export type Kind = 'task' | 'project' | 'category' | 'note' | 'habit' | 'settings';
@@ -54,6 +54,14 @@ const put = (docs: Doc[], deleted: 0 | 1 = 0) => {
   const list = docs.map(d => { const old = recs.get(d.id); const r: Rec = { id: d.id, data: d, updated: Math.max(Date.now(), (old?.updated ?? 0) + 1), deleted, dirty: 1 }; recs.set(d.id, r); return r; });
   emit(); void write(list); onDirty();
 };
+// ---- Labels van taken
+export const label = (k: number) => labelNaam(k, data.settings);
+const zetLabels = (l: Label[], ...rest: Task[]) => put([{ ...data.settings, labels: l, kind: 'settings' }, ...rest.map(t => ({ ...t, kind: 'task' }))] as unknown as Doc[]);
+export const naamLabel = (k: number, naam: string) => zetLabels(labels(data.settings).map(x => x.k === k ? { k, naam: naam === STATUS[k] ? '' : naam } : x));
+/** Een nieuw nummer, ook anders dan dat van verwijderde labels die nog ergens in een taak staan. */
+export const nieuwLabel = (naam: string) => { const l = labels(data.settings), k = Math.max(KLAAR, ...l.map(x => x.k), ...data.tasks.map(t => t.status)) + 1; zetLabels([...l.slice(0, -1), { k, naam }, l.at(-1)!]); };
+/** Taken met dit label gaan terug naar Te doen. */
+export const wisLabel = (k: number) => zetLabels(labels(data.settings).filter(x => x.k !== k), ...data.tasks.filter(t => t.status === k).map(t => ({ ...t, status: 0 })));
 export const save = <T extends { id: string }>(kind: Kind, d: T) => put([{ ...d, kind } as unknown as Doc]);
 export const remove = (id: string) => { const r = recs.get(id); if (r) put([r.data], 1); };
 export const restore = (id: string) => { const r = recs.get(id); if (r) put([r.data], 0); };
@@ -195,4 +203,4 @@ const fSubs = new Set<() => void>();
 export const useFocus = () => useSyncExternalStore(f => { fSubs.add(f); return () => { fSubs.delete(f); }; }, () => focus);
 const setFocus = (f: Focus | null) => { focus = f; try { localStorage.setItem('focus', JSON.stringify(f)); } catch { /* privémodus */ } fSubs.forEach(x => x()); };
 export const stopFocus = () => { if (!focus) return; const { id, since } = focus; setFocus(null); const t = data.byId.get(id); if (t) setTask(id, { spent: t.spent + Math.floor((Date.now() - since) / 1000) }); };
-export const startFocus = (id: string) => { stopFocus(); const t = data.byId.get(id); if (t && t.status === 0) setTask(id, { status: 1 }); setFocus({ id, since: Date.now() }); };
+export const startFocus = (id: string) => { stopFocus(); const t = data.byId.get(id); const begin = labels(data.settings)[1].k; if (t && stap(t.status, data.settings) === 0 && begin !== KLAAR) setTask(id, { status: begin }); setFocus({ id, since: Date.now() }); };

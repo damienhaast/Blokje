@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { addDays, cap, diff, dow, dt, duur, hm, kort, nowMin, today } from './dates.ts';
-import { freeSlot, geweest, isAfs, KLAAR, laatste, minuten, STATUS, uid, type Check, type Note, type Repeat, type Task } from './model.ts';
-import { addTask, closeItem, del, getData, remove, save, setTask, startFocus, stopFocus, toast, useData, useFocus, useUi } from './store.ts';
+import { freeSlot, geweest, isAfs, KLAAR, laatste, labels, minuten, stap, uid, type Check, type Note, type Repeat, type Task } from './model.ts';
+import { addTask, closeItem, del, getData, label, remove, save, setTask, startFocus, stopFocus, toast, useData, useFocus, useUi } from './store.ts';
 import { repeatText } from './Quick.tsx';
 import { CatKeuze, Datum, Lijst, ProjectKeuze, Tijd } from './Kies.tsx';
-import { Box, I, kleur, Pie, Seg, tint } from './ui.tsx';
+import { Box, I, kleur, Pie, Seg, tint, verf } from './ui.tsx';
 import { burst, pop, usePresence } from './motion.tsx';
 
 export const useElapsed = () => {
@@ -54,7 +54,7 @@ const TaskPage = ({ t }: { t: Task }) => {
       <button className="ib" aria-label="Blokje verwijderen" title="Verwijderen" onClick={() => { closeItem(); del(t.id); }}><I n="bin" /></button><button className="ib" aria-label="Sluiten" onClick={closeItem}><I n="x" /></button></div>
     <div className="scroll">
       <Grow value={t.title} onChange={v => set({ title: v.replace(/\n/g, '') })} className="titel" spellCheck={false} placeholder="Naam van je blokje" aria-label="Naam" autoFocus={!t.title} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-      {afs ? <div className="st" /> : <div className="st" role="group" aria-label="Status">{STATUS.map((s, k) => <button key={s} aria-pressed={t.status === k} className={`pill ${t.status === k ? `s${k}` : 'off'}`} onClick={e => { pop(e.currentTarget); if (k === KLAAR && t.status !== KLAAR) burst(e.currentTarget, kleur(t)[0]); set({ status: k }); }}><Pie k={k} />{s}</button>)}</div>}
+      {afs ? <div className="st" /> : <div className="st" role="group" aria-label="Status">{labels(d.settings).map(({ k }) => <button key={k} aria-pressed={stap(t.status, d.settings) === k} className={`pill ${stap(t.status, d.settings) === k ? verf(k) : 'off'}`} onClick={e => { pop(e.currentTarget); if (k === KLAAR && t.status !== KLAAR) burst(e.currentTarget, kleur(t)[0]); set({ status: k }); }}><Pie k={k} /><span className="el">{label(k)}</span></button>)}</div>}
       <div className="pp"><span>Categorie</span><CatKeuze value={t.area} onChange={area => set({ area, project: d.pr.get(t.project ?? '')?.area === area ? t.project : null })} />
         <span>Project</span><ProjectKeuze cls="" value={t.project} onChange={project => set({ project })} />
         <span>Datum</span><div className="row"><Datum label="Datum" value={t.date} onChange={v => set(v ? { date: v, end: t.end && t.date ? addDays(v, diff(t.date, t.end)) : null } : { date: null, start: null, end: null, repeat: null })} />{t.date ? <button className="ib" aria-label="Datum wissen" onClick={() => set({ date: null, start: null, end: null, repeat: null })}><I n="x" s={14} /></button> : <button className="btn" onClick={() => planIn(t)}><I n="spark" s={15} />Eerste vrije plek</button>}</div>

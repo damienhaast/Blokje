@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../src/parse.ts';
-import { geweest, inWeek, isLate, nextDate, occurrences, newTask, reeks, remindAt, successor, telling } from '../src/model.ts';
+import { geweest, inWeek, isLate, nextDate, occurrences, newTask, reeks, remindAt, successor, telling, labelNaam, labels } from '../src/model.ts';
 import { weekNo, monday, addMonths } from '../src/dates.ts';
 
 const D = '2027-01-12'; // dinsdag
@@ -90,4 +90,12 @@ test('een herhaling stopt na de laatste keer', () => {
   assert.deepEqual(occurrences(t, '2099-01-01', '2099-01-09'), ['2099-01-02', '2099-01-03']);
   const b = successor(t)!, c = successor(b)!;
   assert.equal(b.deadline, '2099-01-03'); assert.equal(c.date, '2099-01-03'); assert.equal(successor(c), null);
+});
+
+test('labels: eigen namen, toevoegen en een verwijderd label telt als te doen', () => {
+  const basis = { id: 'settings' as const, dayStart: 540, dayEnd: 1020 };
+  assert.deepEqual(labels(basis).map(x => x.k), [0, 1, 2, 3, 4]);
+  const s = { ...basis, labels: [{ k: 4, naam: 'Af' }, { k: 1, naam: '' }, { k: 5, naam: 'Wacht' }] };
+  assert.deepEqual(labels(s).map(x => x.k), [0, 1, 5, 4]);
+  assert.deepEqual([0, 1, 4, 5, 2].map(k => labelNaam(k, s)), ['Te doen', 'Bezig', 'Af', 'Wacht', 'Te doen']);
 });

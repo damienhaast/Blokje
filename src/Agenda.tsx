@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { addDays, addMonths, cap, dag, diff, DK, dow, dt, hm, MAANDEN, monday, nowMin, range, today } from './dates.ts';
 import { type Task, isAfs, KLAAR, occurrences, progress, staat, minuten } from './model.ts';
-import { addTask, closeItem, getUi, openItem, setTask, setUi, useData, useUi, type Mode, standaard } from './store.ts';
+import { addTask, closeItem, getData, getUi, openItem, setTask, setUi, useData, useUi, type Mode, standaard } from './store.ts';
 import { locate, setDrag, setLocator, startDrag, useDrag, type Spot } from './drag.ts';
 import { AreaSeg, I, klas, kleur, Menu, Seg, tint } from './ui.tsx';
 import { useVeeg } from './veeg.ts';
@@ -78,7 +78,7 @@ const evKey = (e: Ev) => e.virt ? e.t.id + e.date : e.t.id;
 const EvBlock = ({ e, col, cols, day, n, sel, out, drag }: Spotted & { n: number; sel: boolean; out: boolean; drag: string }) => {
   const { t } = e, h = minuten(t), pr = progress(t);
   return <div role="button" tabIndex={0} inert={out} className={`ev ${klas(t)} ${out ? 'uit' : ''} ${drag} ${e.virt ? 'virt' : ''} ${t.status === KLAAR ? 'klaar' : ''} ${sel ? 'sel' : ''} ${h <= 30 ? 'mini' : ''} ${h < 25 ? 'kort' : ''}`} data-id={t.id}
-    aria-label={`${t.title || 'Naamloos'}, ${dag(e.date)} ${hm(t.start!)} tot ${hm(t.start! + h)}, ${staat(t)}${t.waar ? `, ${t.waar}` : ''}`}
+    aria-label={`${t.title || 'Naamloos'}, ${dag(e.date)} ${hm(t.start!)} tot ${hm(t.start! + h)}, ${staat(t, getData().settings)}${t.waar ? `, ${t.waar}` : ''}`}
     style={{ ...tint(t), top: t.start! / 60 * H + 1, height: Math.max(17, h / 60 * H - 3), left: `calc(${(day + col / cols) / n * 100}% + 3px)`, width: `calc(${100 / cols / n}% - 6px)` }}
     onPointerDown={ev => e.virt ? startDrag(ev, { onMove() {}, onEnd() {}, onClick: () => openItem(t.id) }) : dragMove(ev, t)}
     onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openItem(t.id); } }}>
@@ -118,11 +118,11 @@ const Events = ({ list, n }: { list: Spotted[]; n: number }) => {
 const Bars = ({ list, n }: { list: ReturnType<typeof lanes>; n: number }) => {
   const { open } = useUi(), dr = useDrag(), items = useLeaving(list, s => evKey(s.e), 240);
   return <>{items.map(({ k, x: { e, a, b, row }, out }) => <div key={k} role="button" tabIndex={0} data-id={e.t.id} inert={out}
-    className={`bar ${klas(e.t)} ${out ? 'uit' : ''} ${!e.virt && dr?.task.id === e.t.id ? dr.soort : ''} ${e.virt ? 'virt' : ''} ${e.t.status === KLAAR ? 'klaar' : ''} ${open === e.t.id ? 'sel' : ''}`} aria-label={`${e.t.title || 'Naamloos'}, ${dag(e.date)}${e.t.end ? ` tot en met ${dag(e.t.end)}` : ''}, ${staat(e.t)}`}
+    className={`bar ${klas(e.t)} ${out ? 'uit' : ''} ${!e.virt && dr?.task.id === e.t.id ? dr.soort : ''} ${e.virt ? 'virt' : ''} ${e.t.status === KLAAR ? 'klaar' : ''} ${open === e.t.id ? 'sel' : ''}`} aria-label={`${e.t.title || 'Naamloos'}, ${dag(e.date)}${e.t.end ? ` tot en met ${dag(e.t.end)}` : ''}, ${staat(e.t, getData().settings)}`}
     style={{ ...tint(e.t), top: row * 35, left: `calc(${a / n * 100}% + 3px)`, width: `calc(${(b - a + 1) / n * 100}% - 6px)` }}
     onPointerDown={ev => e.virt ? startDrag(ev, { onMove() {}, onEnd() {}, onClick: () => openItem(e.t.id) }) : dragMove(ev, e.t)}
     onKeyDown={ev => { if (ev.key === 'Enter') openItem(e.t.id); }}>
-    {isAfs(e.t) ? <I n="afs" s={15} /> : <i className="sq" style={{ background: 'var(--c)' }} />}<span className="el">{e.t.title || 'Naamloos'}</span><span className="w">{staat(e.t)}</span>
+    {isAfs(e.t) ? <I n="afs" s={15} /> : <i className="sq" style={{ background: 'var(--c)' }} />}<span className="el">{e.t.title || 'Naamloos'}</span><span className="w">{staat(e.t, getData().settings)}</span>
     {!e.virt && <i className="edge" onPointerDown={ev => dragEdge(ev, e.t)} />}</div>)}</>;
 };
 

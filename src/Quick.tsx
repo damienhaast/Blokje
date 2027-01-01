@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cap, duur, hm, kort, nowMin, today, DK } from './dates.ts';
 import { parse } from './parse.ts';
-import { isAfs, laatste, minuten, nextDate, type Repeat, type Task } from './model.ts';
+import { isAfs, laatste, minuten, nextDate, stap, type Repeat, type Task } from './model.ts';
 import { addTask, getUi, openItem, setUi, standaard, toast, useData, useUi } from './store.ts';
-import { AfsMerk, I, Pie, plek, Seg, Sq, tint } from './ui.tsx';
+import { AfsMerk, I, Pie, plek, Seg, Sq, tint, verf } from './ui.tsx';
 import { Thumb } from './motion.tsx';
 
 export const repeatText = (r: Repeat) => r.unit === 'werkdag' ? 'elke werkdag' : r.days?.length ? `${r.n > 1 ? `om de ${r.n} weken` : 'elke'} ${r.days.map(d => DK[d]).join(', ')}`
@@ -40,6 +40,6 @@ export const Quick = () => {
     <div className="qi"><I n={makeFirst ? 'plus' : 'search'} s={20} /><input value={q} onChange={e => { setQ(e.target.value); setIx(0); }} aria-label={makeFirst ? 'Wat wil je doen?' : 'Zoeken'} placeholder={makeFirst ? 'Nieuw blokje' : 'Zoek in blokjes en notities'} enterKeyHint={makeFirst ? 'done' : 'search'}
       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); run(cur); } if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setIx((cur + (e.key === 'ArrowDown' ? 1 : -1) + total) % Math.max(1, total)); } }} /><button className="ib" aria-label="Sluiten" onClick={() => setUi({ quick: null })}><I n="x" /></button></div>
     {q.trim() && makeFirst && <div className="qs"><Seg<'taak' | 'afspraak'> label="Soort" value={soort} options={[['taak', 'Taak'], ['afspraak', 'Afspraak']]} onChange={setKies} /></div>}
-    {q.trim() && <div className="opts">{makeFirst && maak}{hits.map((h, i) => { const k = i + (makeFirst ? 1 : 0); return <button key={h.id} className={`opt ${cur === k ? 'cur' : ''}`} onPointerMove={() => setIx(k)} onClick={() => run(k)}>{h.soort === 'taak' && isAfs(d.byId.get(h.id)!) ? <AfsMerk t={d.byId.get(h.id)!} /> : h.soort === 'taak' ? <span className={`t${h.status}`}><Pie k={h.status} s={17} /></span> : <I n="note" s={17} />}<span className="el">{h.title || 'Naamloos'}</span>{h.date && <span className="mut">{kort(h.date)}</span>}<Sq p={h} /></button>; })}{!makeFirst && maak}<Thumb sel=".cur" /></div>}
+    {q.trim() && <div className="opts">{makeFirst && maak}{hits.map((h, i) => { const k = i + (makeFirst ? 1 : 0); return <button key={h.id} className={`opt ${cur === k ? 'cur' : ''}`} onPointerMove={() => setIx(k)} onClick={() => run(k)}>{h.soort === 'taak' && isAfs(d.byId.get(h.id)!) ? <AfsMerk t={d.byId.get(h.id)!} /> : h.soort === 'taak' ? <span className={verf(stap(h.status, d.settings)).replace('s', 't')}><Pie k={stap(h.status, d.settings)} s={17} /></span> : <I n="note" s={17} />}<span className="el">{h.title || 'Naamloos'}</span>{h.date && <span className="mut">{kort(h.date)}</span>}<Sq p={h} /></button>; })}{!makeFirst && maak}<Thumb sel=".cur" /></div>}
   </dialog>;
 };

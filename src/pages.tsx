@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { addDays, cap, dag, diff, dt, duur, hm, kort, monday, nowMin, today, weekNo } from './dates.ts';
-import { geweest, isAfs, isLate, KLAAR, VOORAF, minuten, occurrences, type Note, STATUS, telling, type Task, uid } from './model.ts';
-import { addTask, del, exportAll, getUi, go, importAll, openItem, save, setRemind, setTask, setUi, standaard, startFocus, stopFocus, toast, useData, useUi } from './store.ts';
+import { geweest, isAfs, isLate, KLAAR, labels, stap, VOORAF, minuten, occurrences, type Note, STATUS, telling, type Task, uid } from './model.ts';
+import { addTask, del, exportAll, getUi, go, importAll, label, naamLabel, nieuwLabel, openItem, save, setRemind, setTask, setUi, standaard, startFocus, stopFocus, toast, useData, useUi, wisLabel } from './store.ts';
 import { canNotify, disablePush, enablePush, useSync } from './sync.ts';
 import { AccountCard } from './Account.tsx';
 import { CatGroep, editCat, editProject, newCat } from './Project.tsx';
 import { RoutinesVandaag } from './Routines.tsx';
 import { Bord, naarVandaag, type Kolom } from './Bord.tsx';
-import { Lijst, Tijd } from './Kies.tsx';
+import { Lijst, Tijd, vraag } from './Kies.tsx';
 import { klok, planIn, useElapsed } from './Detail.tsx';
 import { herhaalt } from './Quick.tsx';
 import { useMin, useSmall, waarKort } from './Agenda.tsx';
 import { Fold, useFold, useLeaving } from './motion.tsx';
-import { AfsMerk, Box, Dur, Empty, I, klas, kleur, Logo, Menu, AreaSeg, Pill, Planned, plek, Seg, Sq, Thumb, tint } from './ui.tsx';
+import { AfsMerk, Box, Dur, Empty, I, klas, kleur, Logo, Menu, AreaSeg, Pie, Pill, Planned, plek, Seg, Sq, Thumb, tint, verf } from './ui.tsx';
 
 const toggle = (t: Task) => { const was = t.status; setTask(t.id, { status: was === KLAAR ? 0 : KLAAR }); if (was !== KLAAR) toast('Klaar', () => setTask(t.id, { status: was })); };
 export const Head = ({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) => <header className="ph"><h1>{title}{sub && <span>{sub}</span>}</h1><div className="sp" />{children}</header>;
@@ -41,7 +41,7 @@ export const Vandaag = () => {
   const { d, tasks } = useFor(), now = useMin(), el = useElapsed(), t0 = today(), s = d.settings, small = useSmall();
   const mine = tasks.filter(t => t.date && t.date <= t0 && (t.end ?? t.date) >= t0), timed = [...mine.filter(t => t.start != null)].sort((a, b) => a.start! - b.start!);
   const virt = tasks.filter(t => t.start != null && occurrences(t, t0, t0).length);
-  const loose = mine.filter(t => t.start == null).sort((a, b) => a.status - b.status), late = tasks.filter(isLate), open = tasks.filter(t => !t.date && t.status !== KLAAR);
+  const loose = mine.filter(t => t.start == null).sort((a, b) => +(a.status === KLAAR) - +(b.status === KLAAR) || a.status - b.status), late = tasks.filter(isLate), open = tasks.filter(t => !t.date && t.status !== KLAAR);
   const busy = [...timed, ...virt].map(t => [t.start!, t.start! + minuten(t)]).sort((a, b) => a[0] - b[0]);
   // Vrije stukken binnen je dag
   const gaps: [number, number][] = []; let m = s.dayStart;
@@ -75,15 +75,16 @@ export const Taken = () => {
   const { d, tasks } = useFor(), { project, cat } = useUi(), [by, setBy] = useState<Groep>('status'), small = useSmall(), [cols, setCols] = useState(() => { try { return localStorage.getItem('taken') === 'kolommen'; } catch { return false; } });
   const kies = (v: boolean) => { setCols(v); try { localStorage.setItem('taken', v ? 'kolommen' : 'rijen'); } catch { /* privémodus */ } };
   const p = project ? d.pr.get(project) : undefined, c = !p && cat ? d.cat.get(cat) : undefined, alle = p ? d.tasks.filter(t => t.project === p.id) : c ? d.tasks.filter(t => t.area === c.id) : tasks, mine = alle.filter(t => !isAfs(t)), afspraken = alle.filter(isAfs), [wat, setWat] = useState<'taken' | 'afspraken'>('taken'), t0 = today();
-  const key = (t: Task) => by === 'status' ? t.status : by === 'project' ? t.project ?? '' : by === 'cat' ? t.area : t.status === KLAAR ? 5 : !t.date ? 4 : isLate(t) ? 0 : t.date <= t0 ? 1 : t.date <= addDays(monday(t0), 6) ? 2 : 3;
-  const groups: [string | number, React.ReactNode][] = by === 'status' ? [1, 2, 3, 0, 4].map(k => [k, <Pill k={k} />]) : by === 'project' ? [...d.projects.map(x => [x.id, <h2><Sq p={x.id} />{x.name || 'Naamloos project'}</h2>] as [string, React.ReactNode]), ['', <h2>Geen project</h2>]] : by === 'cat' ? d.cats.map(c => [c.id, <h2><Sq p={{ project: null, area: c.id }} />{c.name}</h2>] as [string, React.ReactNode]) : ['Bleef liggen', 'Vandaag', 'Deze week', 'Later', 'Nog inplannen', 'Klaar'].map((x, i) => [i, <h2>{x}</h2>]);
+  const lb = labels(d.settings).map(x => x.k);
+  const key = (t: Task) => by === 'status' ? stap(t.status, d.settings) : by === 'project' ? t.project ?? '' : by === 'cat' ? t.area : t.status === KLAAR ? 5 : !t.date ? 4 : isLate(t) ? 0 : t.date <= t0 ? 1 : t.date <= addDays(monday(t0), 6) ? 2 : 3;
+  const groups: [string | number, React.ReactNode][] = by === 'status' ? [...lb.slice(1, -1), 0, KLAAR].map(k => [k, <Pill k={k} />]) : by === 'project' ? [...d.projects.map(x => [x.id, <h2><Sq p={x.id} />{x.name || 'Naamloos project'}</h2>] as [string, React.ReactNode]), ['', <h2>Geen project</h2>]] : by === 'cat' ? d.cats.map(c => [c.id, <h2><Sq p={{ project: null, area: c.id }} />{c.name}</h2>] as [string, React.ReactNode]) : ['Bleef liggen', 'Vandaag', 'Deze week', 'Later', 'Nog inplannen', label(KLAAR)].map((x, i) => [i, <h2>{x}</h2>]);
   const sort = (a: Task, b: Task) => a.status === KLAAR && b.status === KLAAR ? (b.doneAt ?? 0) - (a.doneAt ?? 0) : (a.date ?? 'z') < (b.date ?? 'z') ? -1 : a.date === b.date ? (a.start ?? -1) - (b.start ?? -1) : 1;
   const opties: [Groep, string][] = [['status', 'Status'], ['datum', 'Datum'], ...(p ? [] : [['project', 'Project']] as [Groep, string][]), ...(p || c ? [] : [['cat', 'Categorie']] as [Groep, string][])];
   const area = p?.area ?? standaard(), toon = c?.id ?? getUi().area, t1 = { project: p?.id ?? null, area };
-  const kolommen = (): Kolom[] => (by === 'status' ? [0, 1, 2, 3, 4].map(k => ({ k, name: STATUS[k], patch: () => ({ status: k }), nieuw: k === KLAAR ? null : { ...t1, status: k } }))
+  const kolommen = (): Kolom[] => (by === 'status' ? lb.map(k => ({ k, name: label(k), patch: () => ({ status: k }), nieuw: k === KLAAR ? null : { ...t1, status: k } }))
     : by === 'project' ? [...d.projects.filter(x => !d.cat.has(toon) || x.area === toon).map(x => ({ k: x.id, name: x.name || 'Naamloos project', patch: () => ({ project: x.id }), nieuw: { project: x.id } })), { k: '', name: 'Geen project', patch: () => ({ project: null }), nieuw: t1 }]
     : by === 'cat' ? d.cats.filter(x => !d.cat.has(toon) || x.id === toon).map(c => ({ k: c.id, name: c.name, patch: () => ({ area: c.id, project: null }), nieuw: { project: null, area: c.id } }))
-    : ['Bleef liggen', 'Vandaag', 'Deze week', 'Later', 'Nog inplannen', 'Klaar'].map((name, k) => ({ k, name, patch: k === 1 ? naarVandaag : k === 4 ? (t: Task) => ({ date: null, start: null, end: null, repeat: null, ...(t.status === KLAAR ? { status: 0 } : {}) }) : k === 5 ? () => ({ status: KLAAR }) : null, nieuw: k === 1 ? { ...t1, date: t0 } : k === 4 ? t1 : null })))
+    : ['Bleef liggen', 'Vandaag', 'Deze week', 'Later', 'Nog inplannen', label(KLAAR)].map((name, k) => ({ k, name, patch: k === 1 ? naarVandaag : k === 4 ? (t: Task) => ({ date: null, start: null, end: null, repeat: null, ...(t.status === KLAAR ? { status: 0 } : {}) }) : k === 5 ? () => ({ status: KLAAR }) : null, nieuw: k === 1 ? { ...t1, date: t0 } : k === 4 ? t1 : null })))
     .map(x => ({ ...x, id: `${by}:${x.k}`, head: groups.find(g => g[0] === x.k)![1], tasks: mine.filter(t => key(t) === x.k).sort(sort) } as Kolom)).filter(x => by !== 'datum' || x.tasks.length || x.patch);
   const afs = wat === 'afspraken', wanneer = (t: Task) => t.status === KLAAR || geweest(t) ? 4 : !t.date ? 3 : t.date <= t0 ? 0 : t.date <= addDays(monday(t0), 6) ? 1 : 2;
   const nieuwAfs = () => openItem(addTask({ ...t1, soort: 'afspraak', date: t0 }).id);
@@ -131,6 +132,19 @@ const ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === '
 
 type Thema = 'auto' | 'licht' | 'donker';
 const readThema = (): Thema => { try { return (localStorage.getItem('thema') as Thema | null) ?? 'auto'; } catch { return 'auto'; } };
+const Labels = () => {
+  const { settings: s, tasks } = useData(), lijst = labels(s), [nieuw, setNieuw] = useState('');
+  const bezet = (naam: string, k = -1) => lijst.some(x => x.k !== k && label(x.k).toLowerCase() === naam.toLowerCase()) && (toast('Dit label bestaat al'), true);
+  const hernoem = (k: number, el: HTMLInputElement) => { const naam = el.value.trim() || STATUS[k] || label(k); if (naam === label(k) || bezet(naam, k)) el.value = label(k); else naamLabel(k, naam); };
+  const wis = async (k: number) => {
+    const n = tasks.filter(t => t.status === k).length;
+    if (!n || await vraag({ title: `Label ${label(k)} verwijderen?`, text: `${n === 1 ? 'Eén taak gaat' : `${n} taken gaan`} terug naar ${label(0)}.`, yes: 'Verwijder', red: true })) wisLabel(k);
+  };
+  return <div className="card"><h2>Labels</h2><p className="mut">De stappen van je taken. {label(0)} en {label(KLAAR)} blijven altijd bestaan, hernoemen kan wel.</p>
+    <div className="labels">{lijst.map(({ k }) => <div className="row" key={k}><span className={`pill ${verf(k)}`} aria-hidden><Pie k={k} /></span><input key={label(k)} defaultValue={label(k)} maxLength={20} aria-label={`Naam van label ${label(k)}`} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={e => hernoem(k, e.currentTarget)} />{k !== 0 && k !== KLAAR ? <button className="ib" aria-label={`Label ${label(k)} verwijderen`} title="Verwijderen" onClick={() => void wis(k)}><I n="bin" s={17} /></button> : <span className="ib" aria-hidden />}</div>)}</div>
+    <form className="row addf" onSubmit={e => { e.preventDefault(); const naam = nieuw.trim(); if (naam && !bezet(naam)) { nieuwLabel(naam); setNieuw(''); } }}><input value={nieuw} maxLength={20} placeholder="Nieuw label" aria-label="Nieuw label" onChange={e => setNieuw(e.target.value)} /><button className="btn" disabled={!nieuw.trim()}>Voeg toe</button></form></div>;
+};
+
 export const Instellingen = () => {
   const [thema, show] = useState(readThema);
   const setThema = (v: Thema) => {
@@ -141,13 +155,14 @@ export const Instellingen = () => {
   const d = useData(), s = useSync(), [, re] = useState(0), [busy, setBusy] = useState(false), file = useRef<HTMLInputElement>(null);
   useEffect(() => { const f = () => re(x => x + 1); bipSubs.add(f); const i = setInterval(f, 5000); return () => { bipSubs.delete(f); clearInterval(i); }; }, []);
   const run = async (f: () => Promise<unknown>) => { setBusy(true); try { await f(); } catch (e) { toast(e instanceof Error && !(e instanceof TypeError) ? e.message : 'Geen verbinding. Probeer het zo nog eens.'); } finally { setBusy(false); } };
-  return <section className="page smal"><Head title="Instellingen" />
+  return <section className="page"><Head title="Instellingen" /><div className="inst"><div><div>
     <AccountCard ask={() => dispatchEvent(new Event('welkom'))} />
+    <Labels /></div><div>
     <div className="card"><h2>Uiterlijk</h2><Seg<Thema> label="Uiterlijk" value={thema} options={[['auto', 'Automatisch'], ['licht', 'Licht'], ['donker', 'Donker']]} onChange={setThema} /></div>
     <div className="card"><h2>Herinneringen</h2><div className="row"><Lijst<number> label="Wanneer je een herinnering krijgt" value={d.settings.remind ?? VOORAF} options={[[0, 'Op tijd'], [5, '5 min ervoor'], [10, '10 min ervoor'], [15, '15 min ervoor'], [30, '30 min ervoor'], [60, '1 uur ervoor'], [120, '2 uur ervoor'], [1440, '1 dag ervoor']]} onChange={setRemind} /></div><p className="mut" style={{ marginTop: 8 }}>Geldt voor elke taak en afspraak met een tijd.</p>{!canNotify() ? <p className="mut">{ios && !standalone ? 'Op je iPhone werken meldingen pas als Blokje op je beginscherm staat.' : 'Deze browser ondersteunt geen meldingen.'}</p> : s.push ? <><p>Staan aan. {localStorage.getItem('meldingen') === '2' ? 'Je krijgt ze ook als Blokje dicht is.' : `Je krijgt ze zolang Blokje open is. ${s.token ? 'Blokje probeert ze ook te laten werken als het dicht is.' : 'Met een account krijg je ze altijd.'}`}</p><button className="btn" onClick={() => run(disablePush)}>Zet uit</button></> : <><button className="btn k" disabled={busy} onClick={() => run(async () => { toast(await enablePush() === 'push' ? 'Herinneringen staan aan' : 'Aan, zolang Blokje open is'); })}>Zet aan</button></>}</div>
     {!standalone && <div className="card"><h2>Installeer Blokje</h2>{bip ? <button className="btn k" onClick={async () => { await bip!.prompt(); bip = null; re(x => x + 1); }}>Installeer</button> : <p className="mut">{ios ? 'Open Blokje in Safari, tik op Deel en kies Zet op beginscherm. Log daarna in de geïnstalleerde app in.' : 'Kies in het menu van Chrome of Edge voor Installeren. Op Android heet het ook wel Toevoegen aan startscherm.'}</p>}</div>}
     <div className="card"><h2>Je dag</h2><div className="row"><Tijd label="Begin van je dag" valid={v => v < d.settings.dayEnd} hint={`Kies een tijd voor ${hm(d.settings.dayEnd)}.`} value={d.settings.dayStart} onChange={v => save('settings', { ...d.settings, dayStart: v })} /><span className="mut">tot</span><Tijd label="Einde van je dag" valid={v => v > d.settings.dayStart} hint={`Kies een tijd na ${hm(d.settings.dayStart)}.`} value={d.settings.dayEnd} onChange={v => save('settings', { ...d.settings, dayEnd: v })} /></div></div>
-    <div className="card"><h2>Back-up</h2><div className="row"><button className="btn" onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportAll()], { type: 'application/json' })); a.download = `blokje-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }}>Download</button><button className="btn" onClick={() => file.current?.click()}>Zet terug</button><input ref={file} type="file" accept=".json,application/json" hidden onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) try { toast(`${importAll(await f.text())} onderdelen teruggezet`); } catch { toast('Dit is geen back-up van Blokje'); } }} /></div></div></section>;
+    <div className="card"><h2>Back-up</h2><div className="row"><button className="btn" onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportAll()], { type: 'application/json' })); a.download = `blokje-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }}>Download</button><button className="btn" onClick={() => file.current?.click()}>Zet terug</button><input ref={file} type="file" accept=".json,application/json" hidden onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) try { toast(`${importAll(await f.text())} onderdelen teruggezet`); } catch { toast('Dit is geen back-up van Blokje'); } }} /></div></div></div></div></div></section>;
 };
 
 export const Meer = () => { const d = useData(); return <><div className="row"><Logo s={30} /><b>Blokje</b></div><div className="mm">{([['notities', 'note', 'Notities'], ['gewoontes', 'flame', 'Routines'], ['terugblik', 'chart', 'Terugblik'], ['instellingen', 'gear', 'Instellingen']] as const).map(([v, i, l]) => <button key={v} className="nv" onClick={() => go(v)}><I n={i} />{l}</button>)}</div>{d.cats.map(c => <CatGroep key={c.id} c={c} sheet />)}<button className="nv" onClick={newCat}><I n="plus" />Nieuwe categorie</button></>; };

@@ -21,7 +21,9 @@ export type Note = { id: string; title: string; project: string | null; note: st
 /** Een routine. `days` is wat je afvinkte, `on` op welke weekdagen hij hoort (leeg is elke dag), `moment` een plek in MOMENT. */
 export type Habit = { id: string; name: string; days: Record<string, 1>; order: number; on?: number[] | null; /** Zo vaak per week, op een dag naar keuze. Dan telt `on` niet. */ keer?: number | null; moment?: number; area?: Area | null };
 export const MOMENT = ['Hele dag', 'Ochtend', 'Middag', 'Avond'];
-export type Settings = { id: 'settings'; dayStart: number; dayEnd: number; /** Minuten vooraf, voor alles met een tijd. */ remind?: number };
+export type Settings = { id: 'settings'; dayStart: number; dayEnd: number; /** Minuten vooraf, voor alles met een tijd. */ remind?: number; /** Je eigen labels, op volgorde. Zonder deze lijst gelden de gewone. */ labels?: Label[] };
+/** Een stap van een taak. `k` staat als status in de taak; een lege naam is de gewone naam. */
+export type Label = { k: number; naam: string };
 export const VOORAF = 10;
 
 export const STATUS = ['Te doen', 'Bezig', 'Nakijken', 'Testen', 'Klaar'];
@@ -113,7 +115,15 @@ export const isAfs = (t: Pick<Task, 'soort'>) => t.soort === 'afspraak';
 /** Is dit moment voorbij? Zonder tijd pas na de laatste dag. */
 export const geweest = (t: Task, now = Date.now()) => !!t.date && (t.start != null ? stamp(t.date, t.start + minuten(t)) : stamp(addDays(t.end ?? t.date, 1), 0)) <= now;
 /** De status in woorden. */
-export const staat = (t: Task) => !isAfs(t) ? STATUS[t.status] : t.status === KLAAR ? 'Geweest' : 'Afspraak';
+/** Alle labels. Te doen staat altijd vooraan en Klaar achteraan, want afvinken hangt daarvan af. */
+export const labels = (s: Settings): Label[] => {
+  const l = s.labels ?? STATUS.map((_, k) => ({ k, naam: '' })), vast = (k: number) => l.find(x => x.k === k) ?? { k, naam: '' };
+  return [vast(0), ...l.filter(x => x.k !== 0 && x.k !== KLAAR), vast(KLAAR)];
+};
+/** Een label dat niet meer bestaat telt als Te doen. */
+export const stap = (k: number, s: Settings) => labels(s).some(x => x.k === k) ? k : 0;
+export const labelNaam = (k: number, s: Settings) => { const e = stap(k, s); return labels(s).find(x => x.k === e)!.naam || STATUS[e] || 'Naamloos'; };
+export const staat = (t: Task, s: Settings) => !isAfs(t) ? labelNaam(t.status, s) : t.status === KLAAR ? 'Geweest' : 'Afspraak';
 export const isLate = (t: Task) => !isAfs(t) && !!t.date && t.status !== KLAAR && (t.end ?? t.date) < today();
 export const remindAt = (t: Task, s: Settings) => !t.date || t.start == null || t.status === KLAAR ? null : stamp(t.date, t.start - (s.remind ?? VOORAF));
 
