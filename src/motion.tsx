@@ -5,7 +5,7 @@ const css = getComputedStyle(document.documentElement);
 export const ease = (name: '--veer' | '--glij') => css.getPropertyValue(name).trim() || 'ease-out';
 
 /** Houdt iets nog even vast nadat het weg is, zodat het kan verdwijnen in plaats van wegspringen. */
-export const usePresence = <T,>(v: T | null | undefined | false, ms = 340): [T | null, boolean] => {
+export const usePresence = <T,>(v: T | null | undefined | false, ms = 380): [T | null, boolean] => {
   const last = useRef<T | null>(null), [, re] = useState(0);
   if (v) last.current = v;
   useEffect(() => { if (v) return; const t = setTimeout(() => { last.current = null; re(x => x + 1); }, ms); return () => clearTimeout(t); }, [!v]);
@@ -63,22 +63,18 @@ export const useFold = (name: string): [boolean, () => void] => {
 };
 export const Fold = ({ shut, children }: { shut: boolean; children: ReactNode }) => <div className={`vouw ${shut ? 'dicht' : ''}`} inert={shut}><div>{children}</div></div>;
 
-export const pop = (el: Element) => { if (!calm.matches) el.animate([{ scale: 1 }, { scale: .78, offset: .25 }, { scale: 1.16, offset: .6 }, { scale: 1 }], { duration: 380, easing: 'ease-out' }); };
-/** Iets is klaar: er springen een paar blokjes los. */
+export const pop = (el: Element) => { if (!calm.matches) el.animate([{ scale: 1 }, { scale: .9, offset: .35 }, { scale: 1 }], { duration: 200, easing: 'ease-out' }); };
+/** Iets is klaar: één zachte rand die uitdooft. */
 export const burst = (el: Element, color: string) => {
   navigator.vibrate?.(8);
   if (calm.matches) return;
-  const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
-  for (let i = 0; i < 9; i++) {
-    const p = document.createElement('i'), a = i / 9 * Math.PI * 2 + Math.random() * .5, d = 26 + Math.random() * 20, s = 5 + Math.random() * 5;
-    p.className = 'snipper'; Object.assign(p.style, { left: `${x - s / 2}px`, top: `${y - s / 2}px`, width: `${s}px`, height: `${s}px`, background: color });
-    document.body.append(p);
-    p.animate([{ transform: 'scale(.3)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) rotate(${(Math.random() - .5) * 200}deg)`, opacity: 1, offset: .55 },
-      { transform: `translate(${Math.cos(a) * d * 1.25}px,${Math.sin(a) * d * 1.25 + 14}px) rotate(${(Math.random() - .5) * 320}deg) scale(.2)`, opacity: 0 }], { duration: 620 + Math.random() * 160, easing: 'cubic-bezier(.16,.8,.3,1)' }).onfinish = () => p.remove();
-  }
+  const b = el.getBoundingClientRect(), p = document.createElement('i');
+  p.className = 'ring'; Object.assign(p.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px`, boxShadow: `0 0 0 1.5px ${color}` });
+  document.body.append(p);
+  p.animate([{ scale: 1, opacity: .45 }, { scale: 1.45, opacity: 0 }], { duration: 320, easing: ease('--glij') }).onfinish = () => p.remove();
 };
 
-/** Het kaartje dat je draagt: volgt je hand met een veer en helt mee met je snelheid. */
+/** Het kaartje dat je draagt: volgt je hand en helt heel licht mee. */
 export const carry = (title: string, tint: Record<string, string>, x: number, y: number) => {
   const el = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span');
   el.className = 'ghost ev'; b.textContent = title; el.append(b, s);
@@ -90,11 +86,11 @@ export const carry = (title: string, tint: Record<string, string>, x: number, y:
     const dt = Math.min(40, t - t0); t0 = t;
     const f = calm.matches ? 1 : 1 - Math.exp(-dt / 38), dx = (tx - cx) * f;
     cx += dx; cy += (ty - cy) * f;
-    tilt += ((calm.matches ? 0 : Math.max(-11, Math.min(11, dx * .9 - 3))) - tilt) * (1 - Math.exp(-dt / 90));
+    tilt += ((calm.matches ? 0 : Math.max(-2, Math.min(2, dx * .25))) - tilt) * (1 - Math.exp(-dt / 90));
     put(); raf = requestAnimationFrame(frame);
   };
   put(); raf = requestAnimationFrame(frame);
-  if (!calm.matches) el.animate([{ scale: .8, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 260, easing: ease('--veer') });
+  if (!calm.matches) el.animate([{ scale: .97, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 180, easing: ease('--veer') });
   return {
     move(nx: number, ny: number, label: string) { tx = nx; ty = ny; if (s.textContent !== label) s.textContent = label; },
     /** Land op de plek waar het hoort. */
@@ -104,7 +100,7 @@ export const carry = (title: string, tint: Record<string, string>, x: number, y:
       const r = to.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
       el.animate([{ transform: el.style.transform, width: `${w}px`, height: `${h}px`, opacity: 1 }, { opacity: 1, offset: .7 },
         { transform: `translate(${r.left + r.width / 2}px,${r.top + r.height / 2}px) translate(-50%,-50%) rotate(0deg)`, width: `${r.width}px`, height: `${r.height}px`, opacity: 0 }],
-      { duration: 300, easing: 'cubic-bezier(.3,.9,.3,1)', fill: 'forwards' }).onfinish = () => el.remove();
+      { duration: 220, easing: 'cubic-bezier(.3,.9,.3,1)', fill: 'forwards' }).onfinish = () => el.remove();
     },
   };
 };

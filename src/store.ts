@@ -94,12 +94,12 @@ export const rondAf = () => { for (const t of data.tasks) if (isAfs(t) && t.stat
 export const addTask = (o: Partial<Task>) => { const t = newTask(o); if (t.project) t.area = data.pr.get(t.project)?.area ?? t.area; save('task', t); return t; };
 export const del = (id: string, what = 'Blokje') => { remove(id); toast(`${what} verwijderd`, () => restore(id)); };
 /** De categorie voor iets nieuws: die je nu bekijkt, en anders Privé of de eerste. */
-export const standaard = (): Area => ui.cat && data.cat.has(ui.cat) ? ui.cat : data.cat.has(ui.area) ? ui.area : data.cat.has('prive') ? 'prive' : data.cats[0]?.id ?? 'prive';
+export const standaard = (): Area => ui.cat && data.cat.has(ui.cat) ? ui.cat : data.cat.has('prive') ? 'prive' : data.cats[0]?.id ?? 'prive';
 /** Een categorie weg: wat erin zat gaat naar de eerste andere. */
 export const delCat = (id: string) => {
   const c = data.cat.get(id), to = data.cats.find(x => x.id !== id); if (!c || !to) return;
   const used = [...recs.values()].filter(r => !r.deleted && r.data.area === id);
-  put(used.map(r => ({ ...r.data, area: to.id }))); put([{ ...c, kind: 'category' }], 1); if (ui.area === id) setUi({ area: 'alles' });
+  put(used.map(r => ({ ...r.data, area: to.id }))); put([{ ...c, kind: 'category' }], 1);
   toast(`${c.name} verwijderd, alles staat nu bij ${to.name}`, () => { put([{ ...c, kind: 'category' }]); put(used.filter(r => !recs.get(r.id)?.deleted).map(r => ({ ...recs.get(r.id)!.data, area: id }))); });
 };
 /** Van een project een categorie maken. De blokjes gaan mee. */
@@ -169,19 +169,19 @@ export const dropEmptySeed = () => {
 export type View = 'agenda' | 'vandaag' | 'taken' | 'notities' | 'gewoontes' | 'terugblik' | 'instellingen';
 export const VIEWS: View[] = ['agenda', 'vandaag', 'taken', 'notities', 'gewoontes', 'terugblik', 'instellingen'];
 export type Mode = 'dag' | 'week' | 'maand';
-export type Ui = { view: View; mode: Mode; anchor: string; area: Area; project: string | null; cat: Area | null; open: string | null; quick: null | 'nieuw' | 'zoek'; edit: null | { soort: 'project' | 'cat' | 'routine'; id?: string; area: Area }; tray: boolean; toast: null | { text: string; undo?: () => void } };
+export type Ui = { view: View; mode: Mode; anchor: string; project: string | null; cat: Area | null; open: string | null; quick: null | 'nieuw' | 'zoek'; edit: null | { soort: 'project' | 'cat' | 'routine'; id?: string; area: Area }; tray: boolean; toast: null | { text: string; undo?: () => void } };
 const load = <T,>(k: string, d: T, ok: (v: unknown) => boolean): T => { try { const v = JSON.parse(localStorage.getItem(k) ?? 'null'); return ok(v) ? v : d; } catch { return d; } };
 const small = matchMedia('(max-width: 860px)').matches;
 let ui: Ui = {
   view: 'agenda', mode: load<Mode>('mode', small ? 'dag' : 'week', v => ['dag', 'week', 'maand'].includes(v as string)), anchor: today(),
-  area: load<Ui['area']>('area', 'alles', v => typeof v === 'string'), project: null, cat: null, open: null, quick: null, edit: null, tray: false, toast: null,
+  project: null, cat: null, open: null, quick: null, edit: null, tray: false, toast: null,
 };
 const uiSubs = new Set<() => void>();
 export const useUi = () => useSyncExternalStore(f => { uiSubs.add(f); return () => { uiSubs.delete(f); }; }, () => ui);
 export const getUi = () => ui;
 export const setUi = (p: Partial<Ui>) => {
   ui = { ...ui, ...p };
-  try { if (p.mode) localStorage.setItem('mode', JSON.stringify(p.mode)); if (p.area) localStorage.setItem('area', JSON.stringify(p.area)); } catch { /* privémodus */ }
+  try { if (p.mode) localStorage.setItem('mode', JSON.stringify(p.mode)); } catch { /* privémodus */ }
   uiSubs.forEach(f => f());
 };
 let timer = 0;

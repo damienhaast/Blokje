@@ -8,6 +8,8 @@ import { join, startSync } from './sync.ts';
 
 await init();
 await startSync();
+const html = document.documentElement;
+html.classList.add('start'); setTimeout(() => html.classList.remove('start'), 900);
 createRoot(document.getElementById('root')!).render(<><App /><Vraag /></>);
 
 const q = new URLSearchParams(location.search), code = location.hash.match(/^#koppel=([A-Z0-9]{8})$/)?.[1];

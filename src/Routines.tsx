@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { addDays, cap, dag, DK, dow, dt, monday, range, today, weekNo } from './dates.ts';
 import { type Habit, hoort, inWeek, MOMENT, opMoment, reeks, sinds, telling } from './model.ts';
-import { go, save, toast, useData, useUi } from './store.ts';
+import { go, save, toast, useData } from './store.ts';
 import { editRoutine, newRoutine } from './Project.tsx';
 import { Head } from './pages.tsx';
 import { Box, Empty, I, kleur, Sq } from './ui.tsx';
@@ -14,7 +14,7 @@ const dagen = (h: Habit) => {
   return !on.length || on.length === 7 ? 'elke dag' : k === '1,2,3,4,5' ? 'elke werkdag' : k === '6,0' ? 'in het weekend' : on.map(x => DK[x]).join(', ');
 };
 /** De routines die je nu bekijkt. Zonder categorie horen ze overal bij. */
-const useRoutines = () => { const d = useData(), { area } = useUi(); return d.habits.filter(h => !d.cat.has(area) || !d.cat.has(h.area ?? '') || h.area === area).sort(opMoment); };
+const useRoutines = () => { const d = useData(); return [...d.habits].sort(opMoment); };
 
 /** Op de pagina Vandaag: alleen wat vandaag hoort. */
 export const RoutinesVandaag = () => {

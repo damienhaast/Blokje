@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { addDays, cap, dag, diff, dt, duur, hm, kort, monday, nowMin, today, weekNo } from './dates.ts';
 import { geweest, isAfs, isLate, KLAAR, labels, stap, VOORAF, minuten, occurrences, type Note, STATUS, telling, type Task, uid } from './model.ts';
-import { addTask, del, exportAll, getUi, go, importAll, label, naamLabel, nieuwLabel, openItem, save, setRemind, setTask, setUi, standaard, startFocus, stopFocus, toast, useData, useUi, wisLabel } from './store.ts';
+import { addTask, del, exportAll, go, importAll, label, naamLabel, nieuwLabel, openItem, save, setRemind, setTask, setUi, standaard, startFocus, stopFocus, toast, useData, useUi, wisLabel } from './store.ts';
 import { canNotify, disablePush, enablePush, useSync } from './sync.ts';
 import { AccountCard } from './Account.tsx';
 import { CatGroep, editCat, editProject, newCat } from './Project.tsx';
@@ -12,7 +12,7 @@ import { klok, planIn, useElapsed } from './Detail.tsx';
 import { herhaalt } from './Quick.tsx';
 import { useMin, useSmall, waarKort } from './Agenda.tsx';
 import { Fold, useFold, useLeaving } from './motion.tsx';
-import { AfsMerk, Box, Dur, Empty, I, klas, kleur, Logo, Menu, AreaSeg, Pie, Pill, Planned, plek, Seg, Sq, Thumb, tint, verf } from './ui.tsx';
+import { AfsMerk, Box, Dur, Empty, I, klas, kleur, Logo, Pie, Pill, Planned, plek, Seg, Sq, Thumb, tint, verf } from './ui.tsx';
 
 const toggle = (t: Task) => { const was = t.status; setTask(t.id, { status: was === KLAAR ? 0 : KLAAR }); if (was !== KLAAR) toast('Klaar', () => setTask(t.id, { status: was })); };
 export const Head = ({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) => <header className="ph"><h1>{title}{sub && <span>{sub}</span>}</h1><div className="sp" />{children}</header>;
@@ -35,7 +35,7 @@ const Group = ({ id, head, tasks, cut }: { id: string; head: React.ReactNode; ta
     <Fold shut={shut}>{items.map(i => <Row key={i.k} t={i.x} out={i.out} fresh={i.fresh} />)}{show.length < tasks.length && <button className="btn sm" onClick={() => setMore(true)}>Toon alle {tasks.length}</button>}</Fold></div>;
 };
 
-const useFor = () => { const d = useData(), { area } = useUi(); return { d, tasks: area === 'alles' || !d.cat.has(area) ? d.tasks : d.tasks.filter(t => t.area === area) }; };
+const useFor = () => { const d = useData(); return { d, tasks: d.tasks }; };
 
 export const Vandaag = () => {
   const { d, tasks } = useFor(), now = useMin(), el = useElapsed(), t0 = today(), s = d.settings, small = useSmall();
@@ -53,7 +53,7 @@ export const Vandaag = () => {
   const total = Math.max(1, Math.round((s.dayEnd - s.dayStart) / 30)), cells = timed.flatMap(t => Array(Math.max(1, Math.round(t.dur))).fill(kleur(t)[0]) as string[]), over = cells.length - total;
   const act = el && d.byId.get(el.id), left2 = useLeaving(late, t => t.id);
   const rows = [...timed.map(t => ({ at: t.start!, t, gap: 0 })), ...free.map(([a, b]) => ({ at: a, t: null, gap: b - a }))].sort((a, b) => a.at - b.at);
-  return <section className="page"><Head title={cap(dag(t0))} sub={sub}>{small ? <Menu><span className="mut">Laat zien</span><AreaSeg /></Menu> : <button className="btn k" onClick={() => setUi({ quick: 'nieuw' })}><I n="plus" s={16} />Nieuw blokje</button>}</Head>
+  return <section className="page"><Head title={cap(dag(t0))} sub={sub}>{!small && <button className="btn k" onClick={() => setUi({ quick: 'nieuw' })}><I n="plus" s={16} />Nieuw blokje</button>}</Head>
     <div className="two"><div>
       {act && el && <div className="focus"><div><small>Nu bezig</small><button onClick={() => openItem(act.id)}>{act.title || 'Naamloos'}</button></div><b className="num">{klok(act.spent + el.sec)}</b><button className="ib" aria-label="Pauze" onClick={stopFocus}><I n="pause" /></button></div>}
       {left2.length > 0 && <div className="card"><div className="row"><h2>Bleef liggen</h2><div className="sp" />{late.length > 1 && <button className="btn sm" onClick={() => late.forEach(t => setTask(t.id, { date: t0, start: null, end: null }))}>Alles vandaag</button>}</div>
@@ -80,7 +80,7 @@ export const Taken = () => {
   const groups: [string | number, React.ReactNode][] = by === 'status' ? [...lb.slice(1, -1), 0, KLAAR].map(k => [k, <Pill k={k} />]) : by === 'project' ? [...d.projects.map(x => [x.id, <h2><Sq p={x.id} />{x.name || 'Naamloos project'}</h2>] as [string, React.ReactNode]), ['', <h2>Geen project</h2>]] : by === 'cat' ? d.cats.map(c => [c.id, <h2><Sq p={{ project: null, area: c.id }} />{c.name}</h2>] as [string, React.ReactNode]) : ['Bleef liggen', 'Vandaag', 'Deze week', 'Later', 'Nog inplannen', label(KLAAR)].map((x, i) => [i, <h2>{x}</h2>]);
   const sort = (a: Task, b: Task) => a.status === KLAAR && b.status === KLAAR ? (b.doneAt ?? 0) - (a.doneAt ?? 0) : (a.date ?? 'z') < (b.date ?? 'z') ? -1 : a.date === b.date ? (a.start ?? -1) - (b.start ?? -1) : 1;
   const opties: [Groep, string][] = [['status', 'Status'], ['datum', 'Datum'], ...(p ? [] : [['project', 'Project']] as [Groep, string][]), ...(p || c ? [] : [['cat', 'Categorie']] as [Groep, string][])];
-  const area = p?.area ?? standaard(), toon = c?.id ?? getUi().area, t1 = { project: p?.id ?? null, area };
+  const area = p?.area ?? standaard(), toon = c?.id ?? '', t1 = { project: p?.id ?? null, area };
   const kolommen = (): Kolom[] => (by === 'status' ? lb.map(k => ({ k, name: label(k), patch: () => ({ status: k }), nieuw: k === KLAAR ? null : { ...t1, status: k } }))
     : by === 'project' ? [...d.projects.filter(x => !d.cat.has(toon) || x.area === toon).map(x => ({ k: x.id, name: x.name || 'Naamloos project', patch: () => ({ project: x.id }), nieuw: { project: x.id } })), { k: '', name: 'Geen project', patch: () => ({ project: null }), nieuw: t1 }]
     : by === 'cat' ? d.cats.filter(x => !d.cat.has(toon) || x.id === toon).map(c => ({ k: c.id, name: c.name, patch: () => ({ area: c.id, project: null }), nieuw: { project: null, area: c.id } }))
@@ -90,7 +90,7 @@ export const Taken = () => {
   const nieuwAfs = () => openItem(addTask({ ...t1, soort: 'afspraak', date: t0 }).id);
   return <section className={`page taken ${cols && !afs ? 'breed' : ''}`}>{p ? <header className="ph"><h1><button className="pnaam" title="Project aanpassen" onClick={() => editProject(p)}><Sq p={p.id} />{p.name || 'Naamloos project'}<I n="pen" s={18} /></button><span>{mine.filter(t => t.status !== KLAAR).length} open</span></h1></header>
     : c ? <header className="ph"><h1><button className="pnaam" title="Categorie aanpassen" onClick={() => editCat(c)}><Sq p={{ project: null, area: c.id }} />{c.name}<I n="pen" s={18} /></button><span>{mine.filter(t => t.status !== KLAAR).length} open</span></h1></header>
-    : <Head title="Taken" sub={`${mine.filter(t => t.status !== KLAAR).length} open`}>{small && <Menu><span className="mut">Laat zien</span><AreaSeg /></Menu>}</Head>}
+    : <Head title="Taken" sub={`${mine.filter(t => t.status !== KLAAR).length} open`}></Head>}
     <div className="row tools"><Seg<'taken' | 'afspraken'> label="Laat zien" value={wat} options={[['taken', 'Taken'], ['afspraken', `Afspraken${afspraken.length ? ` ${afspraken.filter(t => wanneer(t) < 4).length}` : ''}`]]} onChange={setWat} />{afs ? <><div className="sp" /><button className="btn k" onClick={nieuwAfs}><I n="plus" s={16} />Nieuwe afspraak</button></> : <>{small ? <Lijst<Groep> label="Groeperen" cls="filter" value={by} options={opties} onChange={setBy} text={<><span className="mut">Per</span> {opties.find(o => o[0] === by)![1].toLowerCase()}</>} /> : <Seg<Groep> label="Groeperen" value={by} options={opties} onChange={setBy} />}{small && <div className="sp" />}<div className="seg ind" role="group" aria-label="Indeling">{([[false, 'rijen', 'Onder elkaar'], [true, 'kolommen', 'Naast elkaar']] as const).map(([v, i, l]) => <button key={i} aria-label={l} title={l} aria-pressed={cols === v} className={cols === v ? 'on' : ''} onClick={() => kies(v)}><I n={i} s={17} /></button>)}<Thumb /></div>{!small && <><div className="sp" /><button className="btn k" onClick={() => setUi({ quick: 'nieuw' })}><I n="plus" s={16} />Nieuw blokje</button></>}</>}</div>
     {afs ? !afspraken.length ? <Empty title="Nog geen afspraken" /> : ['Vandaag', 'Deze week', 'Later', 'Nog geen datum', 'Geweest'].map((naam, k) => <Group key={naam} id={`afs:${k}`} head={<h2>{naam}</h2>} tasks={afspraken.filter(t => wanneer(t) === k).sort((a, b) => k === 4 ? -sort({ ...a, status: 0 }, { ...b, status: 0 }) : sort(a, b))} cut={k === 4} />) : <>{!cols && !mine.length && <Empty title={c ? `Nog geen taken in ${c.name}` : 'Nog geen taken'} />}
     {cols ? <Bord key={by} kolommen={kolommen()} toggle={toggle} /> : groups.map(([k, h]) => { const all = mine.filter(t => key(t) === k).sort(sort), klaar = k === (by === 'status' ? KLAAR : by === 'datum' ? 5 : -1), id = `${by}:${k}`; return <Group key={id} id={id} head={h} tasks={all} cut={klaar} />; })}</>}</section>;

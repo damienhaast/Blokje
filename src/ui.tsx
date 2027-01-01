@@ -1,7 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import { GRIJS, isAfs, KLEUR, minuten, stap, type Task } from './model.ts';
-import { getData, label, setUi, useData, useUi } from './store.ts';
-import { Lijst } from './Kies.tsx';
+import { getData, label, setUi } from './store.ts';
 import { duur } from './dates.ts';
 import { P } from './iconen.ts';
 import { burst, pop, Thumb } from './motion.tsx';
@@ -39,18 +38,10 @@ export const plek = (x: { project: string | null; area?: string }, d = getData()
 export const Sq = ({ p }: { p: Plek }) => <i className={`sq ${p && typeof p === 'object' && p.area && !getData().pr.has(p.project ?? '') ? 'rond' : ''}`} style={{ background: kleur(p)[0] }} />;
 export const Seg = <T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) =>
   <div className="seg" role="group" aria-label={label}>{options.map(([v, l]) => <button key={v} aria-pressed={v === value} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>{l}</button>)}<Thumb /></div>;
-export const AreaSeg = () => {
-  const { area } = useUi(), { cats } = useData(), opts: [string, string][] = [['alles', 'Alles'], ...cats.map(c => [c.id, c.name] as [string, string])];
-  // Een ander filter kiezen sluit de pagina van één categorie.
-  const kies = (area: string) => setUi({ area, cat: null });
-  return opts.length <= 3 ? <Seg label="Categorie" value={area} options={opts} onChange={kies} />
-    : <Lijst label="Categorie bekijken" cls="filter" value={area} options={opts.map(([v, l]) => [v, v === 'alles' ? 'Alles' : <><Sq p={{ project: null, area: v }} /><span className="el">{l}</span></>] as [string, ReactNode])} onChange={kies} />;
-};
-const catName = (id: string) => getData().cat.get(id)?.name;
 /** Eén knop met de keuzes erachter, voor kleine schermen. */
 export const Menu = ({ children }: { children: ReactNode }) => {
-  const { area } = useUi(), pan = useRef<HTMLDivElement>(null);
-  return <><button className={`btn ic men ${area === 'alles' ? '' : 'aan'}`} popoverTarget="men" aria-label="Weergave en filter">{area !== 'alles' && catName(area)}<I n="filter" s={19} /></button>
+  const pan = useRef<HTMLDivElement>(null);
+  return <><button className="btn ic men" popoverTarget="men" aria-label="Weergave"><I n="filter" s={19} /></button>
     <div id="men" popover="auto" ref={pan} className="menu" onClick={e => { if ((e.target as HTMLElement).closest('.seg button')) setTimeout(() => pan.current?.hidePopover(), 200); }}>{children}</div></>;
 };
 /** Lege bak: een blokje dat op zijn plek valt. */

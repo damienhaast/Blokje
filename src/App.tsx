@@ -12,25 +12,24 @@ import { Fold, Thumb, useFold, useLeaving, usePresence } from './motion.tsx';
 import { useSync } from './sync.ts';
 import { Welkom } from './Account.tsx';
 import { CatGroep, newCat, ProjectEdit } from './Project.tsx';
-import { AreaSeg, Dur, I, Logo, Planned, plek, tint, type IconName } from './ui.tsx';
+import { Dur, I, Logo, Planned, plek, tint, type IconName } from './ui.tsx';
 
 const NAV: [View, IconName, string][] = [['vandaag', 'sun', 'Vandaag'], ['agenda', 'cal', 'Agenda'], ['taken', 'task', 'Taken'], ['notities', 'note', 'Notities']];
 const PAGE = { agenda: Agenda, vandaag: Vandaag, taken: Taken, notities: Notities, gewoontes: Routines, terugblik: Terugblik, instellingen: Instellingen };
 
-const useTray = () => { const d = useData(), { area } = useUi(); return d.tasks.filter(t => !t.date && t.status !== KLAAR && (area === 'alles' || !d.cat.has(area) || t.area === area)).sort((a, b) => b.created - a.created); };
+const useTray = () => { const d = useData(); return d.tasks.filter(t => !t.date && t.status !== KLAAR).sort((a, b) => b.created - a.created); };
 const FocusPill = () => { const el = useElapsed(), d = useData(), t = el && d.byId.get(el.id); return t && el ? <div className="fp"><button onClick={() => openItem(t.id)}><b className="num">{klok(t.spent + el.sec)}</b><span className="el">{t.title || 'Naamloos'}</span></button><button className="ib" aria-label="Pauze" onClick={stopFocus}><I n="pause" s={16} /></button></div> : null; };
 
 const Side = () => {
-  const d = useData(), { view, project, cat, area } = useUi(), tray = useTray(), s = useSync(), open = d.tasks.filter(t => !isAfs(t) && t.status !== KLAAR), drag = useDrag();
+  const d = useData(), { view, project, cat } = useUi(), tray = useTray(), s = useSync(), open = d.tasks.filter(t => !isAfs(t) && t.status !== KLAAR), drag = useDrag();
   const [pShut, foldP] = useFold('projecten'), [tShut, foldT] = useFold('inplannen'), cards = useLeaving(tray, t => t.id);
   const nv = (v: View, i: IconName, l: string, n?: number) => <button key={v} className={`nv ${view === v && !project && !cat ? 'on' : ''}`} aria-current={view === v && !project && !cat ? 'page' : undefined} onClick={() => go(v)}><I n={i} s={17} />{l}{!!n && <em key={n}>{n}</em>}</button>;
   return <nav className="side" aria-label="Menu">
     <div className="brand"><Logo />Blokje<div className="sp" /><button className="ib" aria-label="Instellingen" title="Instellingen" onClick={() => go('instellingen')}><I n="gear" s={17} />{(s.status === 'fout' || s.status === 'offline') && s.token && <i className="dot" title="Niet bijgewerkt" />}</button></div>
     <button className="nv zoek" onClick={() => setUi({ quick: 'zoek' })}><I n="search" s={16} />Zoek<em>Ctrl K</em></button>
-    <AreaSeg />
     <div className="navs">{NAV.map(([v, i, l]) => nv(v, i, l, v === 'taken' ? open.length : 0))}{nv('gewoontes', 'flame', 'Routines')}{nv('terugblik', 'chart', 'Terugblik')}<Thumb /></div>
     <div className={`prj ${pShut ? 'dicht' : ''}`}><div className="sec"><button className="vk" aria-expanded={!pShut} onClick={foldP}>Categorieën<I n="down" s={15} /></button><button className="ib" aria-label="Nieuwe categorie" title="Nieuwe categorie" onClick={() => { if (pShut) foldP(); newCat(); }}><I n="plus" s={15} /></button></div>
-      <div className="rol"><Fold shut={pShut}>{d.cats.filter(c => area === 'alles' || !d.cat.has(area) || c.id === area).map(c => <CatGroep key={c.id} c={c} />)}<Thumb /></Fold></div></div>
+      <div className="rol"><Fold shut={pShut}>{d.cats.map(c => <CatGroep key={c.id} c={c} />)}<Thumb /></Fold></div></div>
     <FocusPill />
     <div className="sec"><button className="vk" aria-expanded={!tShut} onClick={foldT}>Nog inplannen<I n="down" s={15} /></button><span key={tray.length}>{tray.length || ''}</span></div>
     <Fold shut={tShut}><div className="tray">{cards.length ? cards.map(({ k, x: t, out, fresh }) => <div key={k} data-id={t.id} inert={out} className={`it ${out ? 'rij-uit' : fresh ? 'rij-in' : ''} ${drag?.task.id === t.id ? 'weg' : ''}`} role="button" tabIndex={0} style={tint(t)} title="Sleep naar je agenda" onPointerDown={e => dragIn(e, t)} onKeyDown={e => { if (e.key === 'Enter') openItem(t.id); }}><i /><div><b className="el">{t.title || 'Naamloos'}</b><span className="mut el">{plek(t, d)}</span></div><Dur t={t} /></div>) : <Planned />}</div></Fold>

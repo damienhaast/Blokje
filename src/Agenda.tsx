@@ -3,7 +3,7 @@ import { addDays, addMonths, cap, dag, diff, DK, dow, dt, hm, MAANDEN, monday, n
 import { type Task, isAfs, KLAAR, occurrences, progress, staat, minuten } from './model.ts';
 import { addTask, closeItem, getData, getUi, openItem, setTask, setUi, useData, useUi, type Mode, standaard } from './store.ts';
 import { locate, setDrag, setLocator, startDrag, useDrag, type Spot } from './drag.ts';
-import { AreaSeg, I, klas, kleur, Menu, Seg, tint } from './ui.tsx';
+import { I, klas, kleur, Menu, Seg, tint } from './ui.tsx';
 import { useVeeg } from './veeg.ts';
 import { carry, Slide, Thumb, useLeaving, usePresence } from './motion.tsx';
 
@@ -60,17 +60,16 @@ const dragEdge = (e: React.PointerEvent, t: Task) => {
 };
 
 const useVisible = (from: string, to: string) => {
-  const d = useData(), { area } = useUi(), drag = useDrag();
+  const d = useData(), drag = useDrag();
   return useMemo(() => {
     const out: Ev[] = [];
     for (const raw of d.tasks) {
-      if (area !== 'alles' && raw.area !== area) continue;
       const t = drag?.task.id === raw.id ? drag.task : raw;
       if (t.date && t.date <= to && (t.end ?? t.date) >= from) out.push({ t, virt: false, date: t.date });
       for (const x of occurrences(raw, from, to)) out.push({ t: raw, virt: true, date: x });
     }
     return out;
-  }, [d, area, drag, from, to]);
+  }, [d, drag, from, to]);
 };
 
 type Spotted = { e: Ev; col: number; cols: number; day: number };
@@ -233,7 +232,7 @@ export const Agenda = () => {
       {!small && back && <button className={`btn terug ${leaving ? 'uit' : ''}`} inert={leaving} onClick={() => setUi({ anchor: t0 })}>Vandaag</button>}
       <div className="sp" />
       {small && back && <button className={`btn terug ${leaving ? 'uit' : ''}`} inert={leaving} onClick={() => setUi({ anchor: t0 })}>Vandaag</button>}
-      {small ? <Menu><span className="mut">Weergave</span>{views}<span className="mut">Laat zien</span><AreaSeg /></Menu> : views}
+      {small ? <Menu><span className="mut">Weergave</span>{views}</Menu> : views}
       {!small && <button className="btn k" aria-label="Nieuw blokje" onClick={() => setUi({ quick: 'nieuw' })}><I n="plus" s={16} /><span className="lb">Nieuw blokje</span></button>}
     </header>
     {small && mode !== 'maand' && <Strip anchor={anchor} n={days.length} />}
