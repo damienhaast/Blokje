@@ -79,7 +79,7 @@ const EvBlock = ({ e, col, cols, day, n, sel, out, drag }: Spotted & { n: number
     style={{ ...tint(t), top: t.start! / 60 * H + 1, height: Math.max(17, h / 60 * H - 3), left: `calc(${(day + col / cols) / n * 100}% + 3px)`, width: `calc(${100 / cols / n}% - 6px)` }}
     onPointerDown={ev => e.virt ? startDrag(ev, { onMove() {}, onEnd() {}, onClick: () => openItem(t.id) }) : dragMove(ev, t)}
     onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openItem(t.id); } }}>
-    <div className="ci"><b>{t.title || 'Naamloos'}</b>{h > 30 && <span>{hm(t.start!)}<em> tot {hm(t.start! + h)}</em></span>}{isAfs(t) && h >= 60 && (t.waar || t.met) && <span className="waar el">{[t.waar && waarKort(t.waar), t.met].filter(Boolean).join(', ')}</span>}</div>
+    <div className="ci"><b>{isAfs(t) && <I n="afs" s={14} cls="ai" />}{t.title || 'Naamloos'}</b>{h > 30 && <span>{hm(t.start!)}<em> tot {hm(t.start! + h)}</em></span>}{isAfs(t) && h >= 60 && (t.waar || t.met) && <span className="waar el">{[t.waar && waarKort(t.waar), t.met].filter(Boolean).join(', ')}</span>}</div>
     {!e.virt && !isAfs(t) && <i className="prog" style={{ width: `${pr * 100}%` }} />}
     {!e.virt && <i className="edge" onPointerDown={ev => dragEdge(ev, t)} />}
   </div>;
@@ -119,7 +119,7 @@ const Bars = ({ list, n }: { list: ReturnType<typeof lanes>; n: number }) => {
     style={{ ...tint(e.t), top: row * 35, left: `calc(${a / n * 100}% + 3px)`, width: `calc(${(b - a + 1) / n * 100}% - 6px)` }}
     onPointerDown={ev => e.virt ? startDrag(ev, { onMove() {}, onEnd() {}, onClick: () => openItem(e.t.id) }) : dragMove(ev, e.t)}
     onKeyDown={ev => { if (ev.key === 'Enter') openItem(e.t.id); }}>
-    <i className="sq" style={{ background: 'var(--c)' }} /><span className="el">{e.t.title || 'Naamloos'}</span><span className="w">{staat(e.t)}</span>
+    {isAfs(e.t) ? <I n="afs" s={15} /> : <i className="sq" style={{ background: 'var(--c)' }} />}<span className="el">{e.t.title || 'Naamloos'}</span><span className="w">{staat(e.t)}</span>
     {!e.virt && <i className="edge" onPointerDown={ev => dragEdge(ev, e.t)} />}</div>)}</>;
 };
 
@@ -199,7 +199,7 @@ const Month = ({ anchor }: { anchor: string }) => {
         <button className={`day ${d === t0 ? 'on' : ''}`} aria-label={`${dag(d)}, ${list.length} blokjes`} onClick={() => setUi({ mode: 'dag', anchor: d })}><b>{dt(d).getDate()}</b></button>
         <div className={small ? 'dots' : ''}>{list.slice(0, max).map(e => small ? <i key={e.t.id} className="sq" style={{ background: kleur(e.t)[0] }} /> :
           <div key={e.t.id} data-id={e.t.id} role="button" tabIndex={0} className={`chip ${klas(e.t)} ${dr?.task.id === e.t.id && !e.virt ? dr.soort : ''} ${e.virt ? 'virt' : ''} ${e.t.status === KLAAR ? 'klaar' : ''}`} style={tint(e.t)} onPointerDown={ev => e.virt ? startDrag(ev, { onMove() {}, onEnd() {}, onClick: () => openItem(e.t.id) }) : dragMove(ev, e.t)} onKeyDown={ev => { if (ev.key === 'Enter') openItem(e.t.id); }}>
-            <span className="el">{e.t.title || 'Naamloos'}</span>{e.t.start != null && <em>{hm(e.t.start)}</em>}</div>)}
+            {isAfs(e.t) && <I n="afs" s={13} cls="ai" />}<span className="el">{e.t.title || 'Naamloos'}</span>{e.t.start != null && <em>{hm(e.t.start)}</em>}</div>)}
           {!small && list.length > max && <button className="meer" onClick={() => setUi({ mode: 'dag', anchor: d })}>nog {list.length - max}</button>}</div>
       </div>;
     })}</div></Slide></div>;

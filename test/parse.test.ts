@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../src/parse.ts';
-import { geweest, isLate, nextDate, occurrences, newTask, reeks, remindAt, successor, telling } from '../src/model.ts';
+import { geweest, inWeek, isLate, nextDate, occurrences, newTask, reeks, remindAt, successor, telling } from '../src/model.ts';
 import { weekNo, monday, addMonths } from '../src/dates.ts';
 
 const D = '2027-01-12'; // dinsdag
@@ -72,4 +72,13 @@ test('herinnering volgt de instelling', () => {
   const t = newTask({ date: D, start: 600 }), s = { id: 'settings' as const, dayStart: 540, dayEnd: 1020 }, om = (h: number, m: number) => new Date(2027, 0, 12, h, m).getTime();
   assert.equal(remindAt(t, s), om(9, 50)); assert.equal(remindAt(t, { ...s, remind: 60 }), om(9, 0)); assert.equal(remindAt(t, { ...s, remind: 0 }), om(10, 0));
   assert.equal(remindAt({ ...t, start: null }, s), null);
+});
+test('weekdoel telt per week, op welke dag dan ook', () => {
+  // D is dinsdag 12 januari; de week begint op de 11e
+  const h = { ...ma(['2026-12-30', '2027-01-04', '2027-01-09', '2027-01-10', '2027-01-11']), keer: 2 };
+  assert.equal(inWeek(h, D), 1); assert.equal(inWeek(h, '2027-01-10'), 3);
+  assert.equal(reeks(h, D), 1);
+  assert.equal(reeks({ ...h, days: { ...h.days, [D]: 1 as const } }, D), 2);
+  assert.deepEqual(telling(h, '2027-01-04', '2027-01-10'), { gedaan: 2, totaal: 2 });
+  assert.deepEqual(telling(h, '2027-01-11', D), { gedaan: 1, totaal: 2 });
 });

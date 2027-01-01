@@ -46,7 +46,7 @@ const repKey = (r: Repeat | null) => !r ? '' : r.unit === 'week' ? r.n === 1 ? '
 const opslaan = (title: string) => { closeItem(); if (title.trim()) toast('Opgeslagen'); };
 const TaskPage = ({ t }: { t: Task }) => {
   const d = useData(), el = useElapsed(), set = (p: Partial<Task>) => setTask(t.id, p), running = el?.id === t.id, total = t.spent + (running ? el.sec : 0), afs = isAfs(t), link = afs && /^https?:\/\/\S+$/i.test(t.waar?.trim() ?? '') ? t.waar!.trim() : null;
-  const soort = (v: 'taak' | 'afspraak') => { if ((v === 'afspraak') === afs) return; if (running) stopFocus(); set(v === 'afspraak' ? { soort: v, deadline: null } : { soort: null, status: 0 }); };
+  const soort = (v: 'taak' | 'afspraak') => { if ((v === 'afspraak') === afs) return; if (running) stopFocus(); set(v === 'afspraak' ? { soort: v } : { soort: null, status: 0 }); };
 
   return <>
     <div className="dh"><Seg<'taak' | 'afspraak'> label="Soort" value={afs ? 'afspraak' : 'taak'} options={[['taak', 'Taak'], ['afspraak', 'Afspraak']]} onChange={soort} />{afs && geweest(t) && <span className="mut">Geweest</span>}{!afs && total > 0 && <span className="mut num">{running ? klok(total) : duur(Math.max(1, total / 60))} gewerkt</span>}<div className="sp" />
@@ -63,7 +63,7 @@ const TaskPage = ({ t }: { t: Task }) => {
         {afs && <><span>Waar</span><div className="row"><input className="veld tekstveld" value={t.waar ?? ''} aria-label="Waar" placeholder="Plek of link" maxLength={500} onChange={e => set({ waar: e.target.value })} />{link && <a className="btn sm" href={link} target="_blank" rel="noreferrer">Open</a>}</div>
           <span>Met</span><input className="veld tekstveld" value={t.met ?? ''} aria-label="Met wie" placeholder="Met wie" maxLength={200} onChange={e => set({ met: e.target.value })} /></>}
         <span>Duur</span><div className="row"><button className="ib rand" aria-label="Korter" disabled={minuten(t) <= 15} onClick={() => set({ dur: (Math.ceil(minuten(t) / 15) - 1) / 2 })}>−</button><b className="num duur">{duur(minuten(t))}</b><button className="ib rand" aria-label="Langer" disabled={minuten(t) >= 1440 - (t.start ?? 0)} onClick={() => set({ dur: (Math.floor(minuten(t) / 15) + 1) / 2 })}>+</button></div>
-        {!afs && <><span>Deadline</span><Datum label="Deadline" value={t.deadline} empty="Geen" none="Geen deadline" onChange={deadline => set({ deadline })} /></>}
+        <span>Deadline</span><Datum label="Deadline" value={t.deadline} empty="Geen" none="Geen deadline" onChange={deadline => set({ deadline })} />
         {t.date && <><span>Herhalen</span><Lijst label="Herhalen" value={repKey(t.repeat)} options={[...(repKey(t.repeat) === 'eigen' ? [['eigen', cap(repeatText(t.repeat!))] as [string, string]] : []), ...REPEATS.map(r => [r[0], r[1]] as [string, string])]} onChange={v => { const r = REPEATS.find(x => x[0] === v); if (r) set({ repeat: r[2](t) }); }} /></>}
         {t.repeat?.unit === 'week' && <><span /><div className="wd" role="group" aria-label="Dagen">{[1, 2, 3, 4, 5, 6, 0].map(x => { const on = t.repeat!.days?.includes(x) ?? false; return <button key={x} aria-pressed={on} className={on ? 'on' : ''} onClick={() => { const days = on ? t.repeat!.days!.filter(y => y !== x) : [...(t.repeat!.days ?? []), x]; if (days.length) set({ repeat: { ...t.repeat!, days } }); }}>{['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'][x]}</button>; })}</div></>}
       </div>

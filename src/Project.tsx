@@ -14,13 +14,15 @@ export const editCat = (c: Category) => setUi({ edit: { soort: 'cat', id: c.id, 
 export const newRoutine = () => setUi({ edit: { soort: 'routine', area: '' } });
 export const editRoutine = (h: Habit) => setUi({ edit: { soort: 'routine', id: h.id, area: '' } });
 
-/** Een categorie in het menu. De naam opent alle taken, het pijltje klapt de projecten in of uit. */
+/** Een categorie in het menu. De naam opent alle taken en de projecten, het pijltje klapt alleen de projecten in of uit. */
 export const CatGroep = ({ c, sheet }: { c: Category; sheet?: boolean }) => {
   const d = useData(), { project, cat } = useUi(), [shut, fold] = useFold(`cat:${c.id}`), list = d.projects.filter(p => p.area === c.id), open = d.tasks.filter(t => !isAfs(t) && t.status !== KLAAR && t.area === c.id);
   // Ingeklapt neemt de categorie de markering van het open project over.
   const on = cat === c.id || (shut && list.some(p => p.id === project));
+  // Openen klapt de projecten uit; nog een klik op dezelfde categorie klapt ze in of weer uit.
+  const klik = () => { const hier = cat === c.id; if (list.length && (hier || shut)) fold(); if (!hier) go('taken', null, c.id); };
   return <div className="catg"><div className="cath">{list.length ? <button className="ib klap" aria-expanded={!shut} aria-label={`Projecten van ${c.name}`} title={shut ? 'Uitklappen' : 'Inklappen'} onClick={fold}><I n="down" s={15} /></button> : <span className="klap" />}
-    <div className="nvr"><button className={`cn ${on ? 'on' : ''}`} aria-current={cat === c.id ? 'page' : undefined} onClick={() => go('taken', null, c.id)}><Sq p={{ project: null, area: c.id }} /><span className="el">{c.name}</span>{open.length > 0 && <em key={open.length}>{open.length}</em>}</button>{!sheet && <button className="ib" aria-label={`${c.name} aanpassen`} title="Aanpassen" onClick={() => editCat(c)}><I n="pen" s={15} /></button>}</div>
+    <div className="nvr"><button className={`cn ${on ? 'on' : ''}`} aria-current={cat === c.id ? 'page' : undefined} onClick={klik}><Sq p={{ project: null, area: c.id }} /><span className="el">{c.name}</span>{open.length > 0 && <em key={open.length}>{open.length}</em>}</button>{!sheet && <button className="ib" aria-label={`${c.name} aanpassen`} title="Aanpassen" onClick={() => editCat(c)}><I n="pen" s={15} /></button>}</div>
     <button className="ib" aria-label={`Nieuw project in ${c.name}`} title="Nieuw project" onClick={() => { if (shut) fold(); newProject(c.id); }}><I n="plus" s={sheet ? 18 : 15} /></button></div>
     <Fold shut={shut}><div className={sheet ? 'mm' : ''}>{list.map(p => { const n = open.filter(t => t.project === p.id).length; return <div key={p.id} className="nvr"><button className={`nv ${project === p.id && !shut ? 'on' : ''}`} onClick={() => go('taken', p.id)} onDoubleClick={() => editProject(p)}><Sq p={p.id} /><span className="el">{p.name || 'Naamloos project'}</span>{n > 0 && <em key={n}>{n}</em>}</button>{!sheet && <button className="ib" aria-label={`${p.name} aanpassen`} title="Aanpassen" onClick={() => editProject(p)}><I n="pen" s={15} /></button>}</div>; })}</div></Fold></div>;
 };
@@ -54,10 +56,12 @@ const RoutineForm = ({ id, dlg }: { id?: string; dlg: Dlg }) => {
   };
   return <form onSubmit={submit} style={tint({ project: null, area: h.area ?? undefined })}>
     <div className="pk"><i className="groot rond" aria-hidden /><input ref={name} value={h.name} maxLength={60} onChange={e => set({ ...h, name: e.target.value })} placeholder="Naam van je routine" aria-label="Naam van je routine" enterKeyHint="done" autoComplete="off" /></div>
-    <span className="mut">Op welke dagen</span>
-    <div className="wd" role="group" aria-label="Dagen">{WEEK.map(x => <button type="button" key={x} aria-pressed={on.includes(x)} className={on.includes(x) ? 'on' : ''} onClick={() => kies(x)}>{DK[x]}</button>)}</div>
+    <span className="mut">Hoe vaak</span>
+    <Seg<'dagen' | 'week'> label="Hoe vaak" value={h.keer ? 'week' : 'dagen'} options={[['dagen', 'Op vaste dagen'], ['week', 'Aantal per week']]} onChange={v => set({ ...h, keer: v === 'week' ? h.keer || 2 : null })} />
+    {h.keer ? <div className="wd" role="group" aria-label="Keer per week">{[1, 2, 3, 4, 5, 6].map(x => <button type="button" key={x} aria-pressed={h.keer === x} className={h.keer === x ? 'on' : ''} onClick={() => set({ ...h, keer: x })}>{x}×</button>)}</div>
+    : <><div className="wd" role="group" aria-label="Dagen">{WEEK.map(x => <button type="button" key={x} aria-pressed={on.includes(x)} className={on.includes(x) ? 'on' : ''} onClick={() => kies(x)}>{DK[x]}</button>)}</div>
     <span className="mut">Wanneer</span>
-    <Seg label="Wanneer" value={String(h.moment ?? 0)} options={[1, 2, 3, 0].map(m => [String(m), MOMENT[m]] as [string, string])} onChange={m => set({ ...h, moment: +m })} />
+    <Seg label="Wanneer" value={String(h.moment ?? 0)} options={[1, 2, 3, 0].map(m => [String(m), MOMENT[m]] as [string, string])} onChange={m => set({ ...h, moment: +m })} /></>}
     <span className="mut">Categorie</span><Cats geen value={h.area ?? null} onChange={area => set({ ...h, area })} />
     <div className="row voet">{old && <button type="button" className="btn ic" aria-label="Routine verwijderen" title="Verwijderen" onClick={() => { close(); del(old.id, 'Routine'); }}><I n="bin" /></button>}
       <div className="sp" /><button type="button" className="btn" onClick={close}>Annuleer</button><button className="btn k" disabled={!h.name.trim()}>{old ? 'Bewaar' : 'Maak routine'}</button></div>

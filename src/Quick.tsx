@@ -26,12 +26,12 @@ export const Quick = () => {
   const soort = kies ?? (p.afspraak ? 'afspraak' : 'taak'), afs = soort === 'afspraak';
   const create = () => {
     if (!p.title) return;
-    const t = addTask({ title: p.title, date: p.date, start: p.start, dur: p.dur ?? 2, deadline: afs ? null : p.deadline, soort: afs ? 'afspraak' : null, repeat: p.repeat, project, area });
+    const t = addTask({ title: p.title, date: p.date, start: p.start, dur: p.dur ?? 2, deadline: p.deadline, soort: afs ? 'afspraak' : null, repeat: p.repeat, project, area });
     setUi({ quick: null, ...(t.date && getUi().view === 'agenda' ? { anchor: t.date } : {}) });
     toast(t.date ? `${afs ? 'Afspraak' : 'Ingepland'}: ${kort(t.date)}${t.start != null ? ` ${hm(t.start)}` : ''}` : 'Staat bij Nog inplannen');
   };
   const run = (i: number) => { if (i === at) create(); else { const h = hits[makeFirst ? i - 1 : i]; if (h) { setUi({ quick: null }); openItem(h.id); } } };
-  const chips = [p.date && cap(kort(p.date)) + (p.start != null ? ` ${hm(p.start)}` : ''), p.dur && duur(minuten({ dur: p.dur })), p.repeat && cap(repeatText(p.repeat)), !afs && p.deadline && `Deadline ${kort(p.deadline)}`].filter(Boolean) as string[];
+  const chips = [p.date && cap(kort(p.date)) + (p.start != null ? ` ${hm(p.start)}` : ''), p.dur && duur(minuten({ dur: p.dur })), p.repeat && cap(repeatText(p.repeat)), p.deadline && `Deadline ${kort(p.deadline)}`].filter(Boolean) as string[];
   const maak = q.trim() && <button key="maak" className={`opt ${cur === at ? 'cur' : ''}`} onClick={create} onPointerMove={() => setIx(at)}><span className="plus"><I n="plus" s={16} /></span><span className="el"><b>{p.title || 'Geef het nog een naam'}</b></span><span className="tag" style={tint({ project, area })}>{plek({ project, area }, d)}</span>{chips.map(c => <span key={c} className="tag">{c}</span>)}</button>;
   return <dialog ref={dlg} className="quick" aria-label="Nieuw blokje of zoeken" onClose={() => { if (getUi().quick) setUi({ quick: null }); }} onClick={e => { if (e.target === dlg.current) setUi({ quick: null }); }}>
     <div className="qi"><I n={makeFirst ? 'plus' : 'search'} s={20} /><input value={q} onChange={e => { setQ(e.target.value); setIx(0); }} aria-label={makeFirst ? 'Wat wil je doen?' : 'Zoeken'} placeholder={makeFirst ? 'Nieuw blokje' : 'Zoek in blokjes en notities'} enterKeyHint={makeFirst ? 'done' : 'search'}

@@ -1,4 +1,4 @@
-import { addDays, addMonths, diff, dow, iso, today, nowMin, stamp } from './dates.ts';
+import { addDays, addMonths, diff, dow, iso, monday, today, nowMin, stamp } from './dates.ts';
 
 /** Het id van een categorie. 'werk' en 'prive' zijn er altijd vanaf het begin. */
 export type Area = string;
@@ -17,7 +17,7 @@ export type Task = {
 };
 export type Note = { id: string; title: string; project: string | null; note: string; checks: Check[]; created: number };
 /** Een routine. `days` is wat je afvinkte, `on` op welke weekdagen hij hoort (leeg is elke dag), `moment` een plek in MOMENT. */
-export type Habit = { id: string; name: string; days: Record<string, 1>; order: number; on?: number[] | null; moment?: number; area?: Area | null };
+export type Habit = { id: string; name: string; days: Record<string, 1>; order: number; on?: number[] | null; /** Zo vaak per week, op een dag naar keuze. Dan telt `on` niet. */ keer?: number | null; moment?: number; area?: Area | null };
 export const MOMENT = ['Hele dag', 'Ochtend', 'Middag', 'Avond'];
 export type Settings = { id: 'settings'; dayStart: number; dayEnd: number; /** Minuten vooraf, voor alles met een tijd. */ remind?: number };
 export const VOORAF = 10;
@@ -37,18 +37,23 @@ export const vrijeKleur = (cats: Category[]) => [0, 1, 2, 3, 4, 5, 6].find(c => 
 export const minuten = (t: Pick<Task, 'dur'>) => Math.max(1, Math.round(t.dur * 30));
 
 // ---- Routines
-export const hoort = (h: Habit, day: string) => !h.on?.length || h.on.includes(dow(day));
+export const hoort = (h: Habit, day: string) => !!h.keer || !h.on?.length || h.on.includes(dow(day));
 /** De eerste dag die meetelt: toen je hem maakte, of eerder als je terug hebt afgevinkt. */
 export const sinds = (h: Habit) => { const gemaakt = h.order > 1e12 ? iso(new Date(h.order)) : today(); return Object.keys(h.days).reduce((a, b) => a < b ? a : b, gemaakt); };
+/** Hoe vaak gedaan in de week van deze dag. */
+export const inWeek = (h: Habit, day: string) => { const ma = monday(day); let n = 0; for (let i = 0; i < 7; i++) if (h.days[addDays(ma, i)]) n++; return n; };
 /** Hoe vaak op rij, alleen geteld op dagen dat hij hoort. Vandaag mag nog open staan. */
 export const reeks = (h: Habit, t0 = today()) => {
   const van = sinds(h); let n = 0;
+  // Met een weekdoel telt de reeks in weken. Deze week mag nog open staan.
+  if (h.keer) { const ma = monday(t0); for (let w = inWeek(h, ma) >= h.keer ? ma : addDays(ma, -7); w >= monday(van) && inWeek(h, w) >= h.keer; w = addDays(w, -7)) n++; return n; }
   for (let d = h.days[t0] ? t0 : addDays(t0, -1); d >= van; d = addDays(d, -1)) if (hoort(h, d)) { if (!h.days[d]) break; n++; }
   return n;
 };
 /** Gedaan en gepland binnen [from, to]. Een extra keer op een vrije dag telt niet mee. */
 export const telling = (h: Habit, from: string, to: string) => {
   const van = sinds(h); let gedaan = 0, totaal = 0;
+  if (h.keer) { for (let w = monday(from > van ? from : van); w <= to; w = addDays(w, 7)) { totaal += h.keer; gedaan += Math.min(h.keer, inWeek(h, w)); } return { gedaan, totaal }; }
   for (let d = from > van ? from : van; d <= to; d = addDays(d, 1)) if (hoort(h, d)) { totaal++; if (h.days[d]) gedaan++; }
   return { gedaan, totaal };
 };

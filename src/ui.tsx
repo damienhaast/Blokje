@@ -25,7 +25,7 @@ const P = {
   spark: <path d="M12 4v5M12 15v5M4 12h5M15 12h5" />, menu: <path d="M5 8h14M5 16h14" />,
 };
 export type IconName = keyof typeof P;
-export const I = ({ n, s = 18 }: { n: IconName; s?: number }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{P[n]}</svg>;
+export const I = ({ n, s = 18, cls }: { n: IconName; s?: number; cls?: string }) => <svg className={cls} width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{P[n]}</svg>;
 
 const PIE = ['', 'M8 8V3.600A4.400 4.400 0 0 1 12.400 8z', 'M8 3.600a4.400 4.400 0 0 1 0 8.800z', 'M8 8V3.600A4.400 4.400 0 1 1 3.600 8z'];
 export const Pie = ({ k, s = 15 }: { k: number; s?: number }) => <svg width={s} height={s} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>

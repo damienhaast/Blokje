@@ -190,11 +190,16 @@ div.late .tn{flex:1 1 55%}div.late .row{width:100%;padding:0 0 8px 22px}
 .hb .tn .el{display:block;font-weight:600;font-size:16px}.hb .tn small{display:flex;align-items:center;gap:6px}.hb .tn .sq{width:9px;height:9px}
 .side .catg .nvr .nv{padding-left:36px}
 
-/* Afspraken: vol van kleur, want ze staan vast. Taken blijven licht. */
-.ev.afs,.bar.afs,.chip.afs,.tb.afs{background:var(--fg);color:var(--bg)}.afs.klaar b,.afs.klaar .el{text-decoration:none}.tb.afs>svg{margin:0 1px;opacity:.85}
-.ev .waar{display:block;opacity:.85}.ev.virt.afs{opacity:.8}
-.am{width:24px;height:24px;margin:0 -2px;border-radius:8px;background:var(--fg);color:var(--bg);display:grid;place-items:center;flex:none}.tr.afs.af .tn .el{background:none;text-decoration:none}
+/* Afspraken: dezelfde kleur als taken, met een icoontje ervoor. */
+.ev .ai,.chip .ai{display:inline-block;vertical-align:-2px;margin-right:4px}.chip .ai{margin:0 -2px 0 0}.afs.klaar b,.afs.klaar .el{text-decoration:none}.tb.afs>svg{margin:0 1px;opacity:.85}
+.ev .waar{display:block;opacity:.85}
+.am{width:24px;height:24px;margin:0 -2px;border-radius:8px;background:var(--bg);color:var(--fg);display:grid;place-items:center;flex:none}.tr.afs.af .tn .el{background:none;text-decoration:none}
 .qs{padding:10px 16px 0}.pp .tekstveld{width:100%;max-width:280px;outline:0;cursor:text}.pp .tekstveld:focus{background:var(--op);box-shadow:inset 0 0 0 1.5px var(--focus),0 0 0 4px var(--gloed)}
 .tools{flex-wrap:wrap}.dh .seg .on{font-weight:500}
 .seg button{white-space:nowrap}.am{margin:0}a.btn{color:inherit;text-decoration:none}.detail .seg{background:light-dark(#f1f2f4,#151618)}
 @media (max-width:860px){.tools>.seg:first-child{flex:1 0 100%}.tools>.seg:first-child button{flex:1}}
+
+/* Routine met een weekdoel */
+.streep{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:14px 0}.streep .bx{width:34px;height:34px;border-radius:12px}.streep .bx:after{inset:-5px}.streep .bx svg{width:18px;height:18px}.streep>span{margin-left:4px;font-weight:500}.streep .mut{font-weight:400}
+.hw button:disabled{opacity:.4}
+.weken{flex-wrap:wrap;display:flex;align-items:center;gap:5px}.weken button{width:22px;height:30px;border-radius:8px;background:light-dark(#dfe1e5,#3a3c42);overflow:hidden;display:flex;align-items:flex-end;flex:none}.weken i{display:block;width:100%;background:var(--ink);transition:height .4s var(--glij)}.weken .vrij{opacity:.4}.weken .gekozen{outline:2px solid var(--ink);outline-offset:2px}.weken span{margin-left:10px;white-space:nowrap;font-size:13px}
