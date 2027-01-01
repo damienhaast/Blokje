@@ -42,9 +42,9 @@ export const Dur = ({ t }: { t: Pick<Task, 'dur' | 'spent' | 'status'> }) => {
 // Elke kleur heeft een lichte en een donkere vorm; de browser kiest.
 const PAINT = KLEUR.map(([c, bg, fg]) => [`light-dark(${c}, color-mix(in oklab, ${c} 88%, #fff))`, `light-dark(${bg}, color-mix(in oklab, ${c} 27%, #1d1e21))`, `light-dark(${fg}, color-mix(in oklab, ${c} 38%, #fff))`]);
 export const paint = (i: number) => { const [c, bg, fg] = PAINT[i] ?? PAINT[GRIJS]; return { '--c': c, '--bg': bg, '--fg': fg } as React.CSSProperties; };
-/** Een project-id, of iets met een project en een categorie. */
+/** De kleur komt altijd van de categorie. Een project-id, of iets met een project en een categorie. */
 type Plek = string | null | { project: string | null; area?: string };
-const nr = (x: Plek, d = getData()) => { const o = x && typeof x === 'object' ? x : { project: x as string | null, area: undefined }; return d.pr.get(o.project ?? '')?.color ?? d.cat.get(o.area ?? '')?.color ?? GRIJS; };
+const nr = (x: Plek, d = getData()) => { const o = x && typeof x === 'object' ? x : { project: x as string | null, area: undefined }; return d.cat.get(d.pr.get(o.project ?? '')?.area ?? o.area ?? '')?.color ?? GRIJS; };
 export const kleur = (x: Plek) => PAINT[nr(x)] ?? PAINT[GRIJS];
 export const tint = (x: Plek) => paint(nr(x));
 /** Hoe heet de plek waar dit bij hoort? */
@@ -55,8 +55,10 @@ export const Seg = <T extends string>({ value, options, onChange, label }: { val
   <div className="seg" role="group" aria-label={label}>{options.map(([v, l]) => <button key={v} aria-pressed={v === value} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>{l}</button>)}<Thumb /></div>;
 export const AreaSeg = () => {
   const { area } = useUi(), { cats } = useData(), opts: [string, string][] = [['alles', 'Alles'], ...cats.map(c => [c.id, c.name] as [string, string])];
-  return opts.length <= 3 ? <Seg label="Categorie" value={area} options={opts} onChange={v => setUi({ area: v })} />
-    : <Lijst label="Categorie bekijken" cls="filter" value={area} options={opts.map(([v, l]) => [v, v === 'alles' ? 'Alles' : <><Sq p={{ project: null, area: v }} /><span className="el">{l}</span></>] as [string, ReactNode])} onChange={v => setUi({ area: v })} />;
+  // Een ander filter kiezen sluit de pagina van één categorie.
+  const kies = (area: string) => setUi({ area, cat: null });
+  return opts.length <= 3 ? <Seg label="Categorie" value={area} options={opts} onChange={kies} />
+    : <Lijst label="Categorie bekijken" cls="filter" value={area} options={opts.map(([v, l]) => [v, v === 'alles' ? 'Alles' : <><Sq p={{ project: null, area: v }} /><span className="el">{l}</span></>] as [string, ReactNode])} onChange={kies} />;
 };
 const catName = (id: string) => getData().cat.get(id)?.name;
 /** Eén knop met de keuzes erachter, voor kleine schermen. */

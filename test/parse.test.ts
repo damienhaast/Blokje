@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parse } from '../src/parse.ts';
-import { nextDate, occurrences, newTask, successor } from '../src/model.ts';
+import { nextDate, occurrences, newTask, reeks, successor, telling } from '../src/model.ts';
 import { weekNo, monday, addMonths } from '../src/dates.ts';
 
 const D = '2027-01-12'; // dinsdag
@@ -43,4 +43,16 @@ test('herhaling', () => {
 test('weken', () => {
   assert.equal(weekNo(D), 2); assert.equal(weekNo('2027-01-01'), 53); assert.equal(monday(D), '2027-01-11');
   assert.equal(addMonths('2027-12-31', 2), '2028-02-29');
+});
+
+const ma = (days: string[], on?: number[]) => ({ id: 'r', name: 'R', order: 0, on, days: Object.fromEntries(days.map(d => [d, 1 as const])) });
+test('reeks slaat vrije dagen over', () => {
+  // ma, wo en vr; vandaag is dinsdag 12 januari
+  assert.equal(reeks(ma(['2027-01-06', '2027-01-08', '2027-01-11'], [1, 3, 5]), D), 3);
+  assert.equal(reeks(ma(['2027-01-06', '2027-01-11'], [1, 3, 5]), D), 1);
+  assert.equal(reeks(ma(['2027-01-10', '2027-01-11']), D), 2);
+  assert.equal(reeks(ma([]), D), 0);
+});
+test('telling telt alleen geplande dagen', () => {
+  assert.deepEqual(telling(ma(['2027-01-04', '2027-01-05', '2027-01-08'], [1, 3, 5]), '2027-01-04', '2027-01-10'), { gedaan: 2, totaal: 3 });
 });

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { addDays, cap, dag, diff, DK, dow, dt, duur, hm, kort, monday, nowMin, range, today, weekNo } from './dates.ts';
-import { isLate, KLAAR, minuten, occurrences, type Habit, type Note, STATUS, type Task, uid } from './model.ts';
+import { addDays, cap, dag, diff, dt, duur, hm, kort, monday, nowMin, today, weekNo } from './dates.ts';
+import { isLate, KLAAR, minuten, occurrences, type Note, STATUS, telling, type Task, uid } from './model.ts';
 import { addTask, del, exportAll, getUi, go, importAll, openItem, save, setTask, setUi, standaard, startFocus, stopFocus, toast, useData, useUi } from './store.ts';
 import { canNotify, disablePush, enablePush, useSync } from './sync.ts';
 import { AccountCard } from './Account.tsx';
-import { editCat, editProject, newCat, newProject } from './Project.tsx';
+import { CatGroep, editCat, editProject, newCat } from './Project.tsx';
+import { RoutinesVandaag } from './Routines.tsx';
 import { Bord, naarVandaag, type Kolom } from './Bord.tsx';
 import { Lijst, Tijd } from './Kies.tsx';
 import { klok, planIn, useElapsed } from './Detail.tsx';
@@ -14,7 +15,7 @@ import { Fold, useFold, useLeaving } from './motion.tsx';
 import { Box, Dur, Empty, I, kleur, Logo, Menu, AreaSeg, Pill, Planned, plek, Seg, Sq, Thumb, tint } from './ui.tsx';
 
 const toggle = (t: Task) => { const was = t.status; setTask(t.id, { status: was === KLAAR ? 0 : KLAAR }); if (was !== KLAAR) toast('Klaar', () => setTask(t.id, { status: was })); };
-const Head = ({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) => <header className="ph"><h1>{title}{sub && <span>{sub}</span>}</h1><div className="sp" />{children}</header>;
+export const Head = ({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) => <header className="ph"><h1>{title}{sub && <span>{sub}</span>}</h1><div className="sp" />{children}</header>;
 
 type RowP = { t: Task; out?: boolean; fresh?: boolean };
 const rij = (out?: boolean, fresh?: boolean) => out ? 'rij-uit' : fresh ? 'rij-in' : '';
@@ -64,30 +65,31 @@ export const Vandaag = () => {
       {loose.length > 0 && <h2>Vandaag, zonder tijd</h2>}<Rows tasks={loose} />
       <h2>Nog inplannen</h2><Rows tasks={open.slice(0, 6)} empty={<Planned />} />{open.length > 6 && <button className="btn" onClick={() => go('taken')}>Alle {open.length} bekijken</button>}
       <div className="card"><div className="row"><h2>{over > 0 ? `${over} blokjes te veel` : `${cells.length} van ${total} blokjes`}</h2></div><div className="teller" aria-hidden>{Array.from({ length: Math.max(total, cells.length) }, (_, i) => <i key={i} className={i >= total ? 'over' : ''} style={{ background: cells[i], '--i': i } as React.CSSProperties} />)}</div>{over > 0 && <p className="mut">Je hebt {duur(over * 30)} meer gepland dan er in je dag past.</p>}</div>
-      {d.habits.length > 0 && <div className="card"><h2>Gewoontes</h2>{d.habits.map(h => <div className="hab" key={h.id}><Box on={!!h.days[t0]} label={h.name} onClick={() => flip(h, t0)} /><span>{h.name}</span></div>)}</div>}
+      <RoutinesVandaag />
     </div></div></section>;
 };
 
 
 type Groep = 'status' | 'datum' | 'project' | 'cat';
 export const Taken = () => {
-  const { d, tasks } = useFor(), { project } = useUi(), [by, setBy] = useState<Groep>('status'), small = useSmall(), [cols, setCols] = useState(() => { try { return localStorage.getItem('taken') === 'kolommen'; } catch { return false; } });
+  const { d, tasks } = useFor(), { project, cat } = useUi(), [by, setBy] = useState<Groep>('status'), small = useSmall(), [cols, setCols] = useState(() => { try { return localStorage.getItem('taken') === 'kolommen'; } catch { return false; } });
   const kies = (v: boolean) => { setCols(v); try { localStorage.setItem('taken', v ? 'kolommen' : 'rijen'); } catch { /* privémodus */ } };
-  const p = project ? d.pr.get(project) : undefined, mine = p ? d.tasks.filter(t => t.project === p.id) : tasks, t0 = today();
+  const p = project ? d.pr.get(project) : undefined, c = !p && cat ? d.cat.get(cat) : undefined, mine = p ? d.tasks.filter(t => t.project === p.id) : c ? d.tasks.filter(t => t.area === c.id) : tasks, t0 = today();
   const key = (t: Task) => by === 'status' ? t.status : by === 'project' ? t.project ?? '' : by === 'cat' ? t.area : t.status === KLAAR ? 5 : !t.date ? 4 : isLate(t) ? 0 : t.date <= t0 ? 1 : t.date <= addDays(monday(t0), 6) ? 2 : 3;
   const groups: [string | number, React.ReactNode][] = by === 'status' ? [1, 2, 3, 0, 4].map(k => [k, <Pill k={k} />]) : by === 'project' ? [...d.projects.map(x => [x.id, <h2><Sq p={x.id} />{x.name || 'Naamloos project'}</h2>] as [string, React.ReactNode]), ['', <h2>Geen project</h2>]] : by === 'cat' ? d.cats.map(c => [c.id, <h2><Sq p={{ project: null, area: c.id }} />{c.name}</h2>] as [string, React.ReactNode]) : ['Bleef liggen', 'Vandaag', 'Deze week', 'Later', 'Nog inplannen', 'Klaar'].map((x, i) => [i, <h2>{x}</h2>]);
   const sort = (a: Task, b: Task) => a.status === KLAAR && b.status === KLAAR ? (b.doneAt ?? 0) - (a.doneAt ?? 0) : (a.date ?? 'z') < (b.date ?? 'z') ? -1 : a.date === b.date ? (a.start ?? -1) - (b.start ?? -1) : 1;
-  const opties: [Groep, string][] = [['status', 'Status'], ['datum', 'Datum'], ...(p ? [] : [['project', 'Project'], ['cat', 'Categorie']] as [Groep, string][])];
-  const area = p?.area ?? standaard(), t1 = { project: p?.id ?? null, area };
+  const opties: [Groep, string][] = [['status', 'Status'], ['datum', 'Datum'], ...(p ? [] : [['project', 'Project']] as [Groep, string][]), ...(p || c ? [] : [['cat', 'Categorie']] as [Groep, string][])];
+  const area = p?.area ?? standaard(), toon = c?.id ?? getUi().area, t1 = { project: p?.id ?? null, area };
   const kolommen = (): Kolom[] => (by === 'status' ? [0, 1, 2, 3, 4].map(k => ({ k, name: STATUS[k], patch: () => ({ status: k }), nieuw: k === KLAAR ? null : { ...t1, status: k } }))
-    : by === 'project' ? [...d.projects.filter(x => !d.cat.has(getUi().area) || x.area === getUi().area).map(x => ({ k: x.id, name: x.name || 'Naamloos project', patch: () => ({ project: x.id }), nieuw: { project: x.id } })), { k: '', name: 'Geen project', patch: () => ({ project: null }), nieuw: t1 }]
-    : by === 'cat' ? d.cats.filter(c => !d.cat.has(getUi().area) || c.id === getUi().area).map(c => ({ k: c.id, name: c.name, patch: () => ({ area: c.id, project: null }), nieuw: { project: null, area: c.id } }))
+    : by === 'project' ? [...d.projects.filter(x => !d.cat.has(toon) || x.area === toon).map(x => ({ k: x.id, name: x.name || 'Naamloos project', patch: () => ({ project: x.id }), nieuw: { project: x.id } })), { k: '', name: 'Geen project', patch: () => ({ project: null }), nieuw: t1 }]
+    : by === 'cat' ? d.cats.filter(x => !d.cat.has(toon) || x.id === toon).map(c => ({ k: c.id, name: c.name, patch: () => ({ area: c.id, project: null }), nieuw: { project: null, area: c.id } }))
     : ['Bleef liggen', 'Vandaag', 'Deze week', 'Later', 'Nog inplannen', 'Klaar'].map((name, k) => ({ k, name, patch: k === 1 ? naarVandaag : k === 4 ? (t: Task) => ({ date: null, start: null, end: null, repeat: null, ...(t.status === KLAAR ? { status: 0 } : {}) }) : k === 5 ? () => ({ status: KLAAR }) : null, nieuw: k === 1 ? { ...t1, date: t0 } : k === 4 ? t1 : null })))
     .map(x => ({ ...x, id: `${by}:${x.k}`, head: groups.find(g => g[0] === x.k)![1], tasks: mine.filter(t => key(t) === x.k).sort(sort) } as Kolom)).filter(x => by !== 'datum' || x.tasks.length || x.patch);
   return <section className={`page ${cols ? 'breed' : ''}`}>{p ? <header className="ph"><h1><button className="pnaam" title="Project aanpassen" onClick={() => editProject(p)}><Sq p={p.id} />{p.name || 'Naamloos project'}<I n="pen" s={18} /></button><span>{mine.filter(t => t.status !== KLAAR).length} open</span></h1></header>
+    : c ? <header className="ph"><h1><button className="pnaam" title="Categorie aanpassen" onClick={() => editCat(c)}><Sq p={{ project: null, area: c.id }} />{c.name}<I n="pen" s={18} /></button><span>{mine.filter(t => t.status !== KLAAR).length} open</span></h1></header>
     : <Head title="Taken" sub={`${mine.filter(t => t.status !== KLAAR).length} open`}>{small && <Menu><span className="mut">Laat zien</span><AreaSeg /></Menu>}</Head>}
     <div className="row tools">{small ? <Lijst<Groep> label="Groeperen" cls="filter" value={by} options={opties} onChange={setBy} text={<><span className="mut">Per</span> {opties.find(o => o[0] === by)![1].toLowerCase()}</>} /> : <Seg<Groep> label="Groeperen" value={by} options={opties} onChange={setBy} />}{small && <div className="sp" />}<div className="seg ind" role="group" aria-label="Indeling">{([[false, 'rijen', 'Onder elkaar'], [true, 'kolommen', 'Naast elkaar']] as const).map(([v, i, l]) => <button key={i} aria-label={l} title={l} aria-pressed={cols === v} className={cols === v ? 'on' : ''} onClick={() => kies(v)}><I n={i} s={17} /></button>)}<Thumb /></div>{!small && <><div className="sp" /><button className="btn k" onClick={() => setUi({ quick: 'nieuw' })}><I n="plus" s={16} />Nieuw blokje</button></>}</div>
-    {!cols && !mine.length && <Empty title="Nog geen taken" />}
+    {!cols && !mine.length && <Empty title={c ? `Nog geen taken in ${c.name}` : 'Nog geen taken'} />}
     {cols ? <Bord key={by} kolommen={kolommen()} toggle={toggle} /> : groups.map(([k, h]) => { const all = mine.filter(t => key(t) === k).sort(sort), klaar = k === (by === 'status' ? KLAAR : by === 'datum' ? 5 : -1), id = `${by}:${k}`; return <Group key={id} id={id} head={h} tasks={all} cut={klaar} />; })}</section>;
 };
 
@@ -100,19 +102,6 @@ export const Notities = () => {
     {withNote.length > 0 && <><h2>Bij je blokjes</h2><div className="notes">{withNote.map(t => card(t, t.date ? kort(t.date) : undefined))}</div></>}</section>;
 };
 
-export const flip = (h: Habit, day: string) => { const days = { ...h.days }; if (days[day]) delete days[day]; else days[day] = 1; save('habit', { ...h, days } as Habit); };
-const streak = (h: Habit) => { let d = today(), n = 0; if (!h.days[d]) d = addDays(d, -1); while (h.days[d]) { n++; d = addDays(d, -1); } return n; };
-export const Gewoontes = () => {
-  const d = useData(), t0 = today(), [name, setName] = useState(''), week = range(addDays(t0, -6), 7), month = range(addDays(t0, -29), 30);
-  const add = (e: React.FormEvent) => { e.preventDefault(); if (!name.trim()) return; save('habit', { id: uid(), name: name.trim(), days: {}, order: Date.now() } as Habit); setName(''); };
-  return <section className="page"><Head title="Gewoontes" sub="Vink af wat je deed." />
-    <form className="row addf" onSubmit={add}><input value={name} onChange={e => setName(e.target.value)} placeholder="Nieuwe gewoonte" aria-label="Nieuwe gewoonte" /><button className="btn k">Toevoegen</button></form>
-    {!d.habits.length && <Empty title="Nog geen gewoontes" />}
-    {d.habits.map(h => { const s = streak(h); return <div className="card hb" key={h.id}><div className="row"><input className="hn" value={h.name} aria-label="Naam" onChange={e => save('habit', { ...h, name: e.target.value } as Habit)} /><span className="mut num">{s > 1 ? `${s} dagen op rij` : ''}</span><button className="ib" aria-label={`${h.name} verwijderen`} onClick={() => del(h.id, 'Gewoonte')}><I n="bin" /></button></div>
-      <div className="hw">{week.map(x => <button key={x} aria-pressed={!!h.days[x]} aria-label={dag(x)} className={h.days[x] ? 'on' : ''} onClick={() => flip(h, x)}>{DK[dow(x)]}<b>{dt(x).getDate()}</b></button>)}</div>
-      <div className="ticks" role="img" aria-label={`${month.filter(x => h.days[x]).length} van de laatste 30 dagen`}>{month.map(x => <i key={x} className={h.days[x] ? 'on' : ''} />)}<span className="mut num">{month.filter(x => h.days[x]).length} van 30</span></div></div>; })}</section>;
-};
-
 export const Terugblik = () => {
   const d = useData(), [mon, setMon] = useState(monday(today())), end = addDays(mon, 6), now = nowMin(), t0 = today();
   const done = d.tasks.filter(t => t.status === KLAAR && (() => { const x = t.date ? t.end ?? t.date : null; return x ? x >= mon && x <= end : t.doneAt != null && t.doneAt >= dt(mon).setHours(0) && t.doneAt < dt(addDays(mon, 7)).setHours(0); })());
@@ -120,12 +109,14 @@ export const Terugblik = () => {
   const all = sum(done), cats = d.cats.map(c => ({ c, m: sum(done.filter(t => t.area === c.id)) })).filter(x => x.m);
   const per = [...new Set(done.map(t => t.project ?? `:${t.area}`))].map(k => { const l = done.filter(t => (t.project ?? `:${t.area}`) === k); return { id: k, t: l[0], m: sum(l) }; }).sort((a, b) => b.m - a.m), max = per[0]?.m ?? 1;
   const missed = d.tasks.filter(t => t.date && t.status !== KLAAR && t.date >= mon && (t.end ?? t.date) <= end && ((t.end ?? t.date) < t0 || (t.date === t0 && t.start != null && t.start + minuten(t) < now)));
+  const vast = d.habits.map(h => ({ h, n: telling(h, mon, end < t0 ? end : t0) })).filter(x => x.n.totaal);
   const track = done.filter(t => t.spent > 60);
   return <section className="page"><Head title={`Week ${weekNo(mon)}`} sub={`${mon.slice(5, 7) === end.slice(5, 7) ? dt(mon).getDate() : dag(mon).split(' ').slice(1).join(' ')} tot en met ${dag(end).split(' ').slice(1).join(' ')}`}><div className="row nav-date"><button className="btn ic" aria-label="Vorige week" onClick={() => setMon(addDays(mon, -7))}><I n="l" s={16} /></button><button className="btn ic" aria-label="Volgende week" disabled={diff(mon, t0) < 7} onClick={() => setMon(addDays(mon, 7))}><I n="r" s={16} /></button></div></Head>
     {!done.length ? <Empty title="Nog niets afgerond deze week" /> : <>
       <div className="wp">{cats.map(({ c, m }) => <div key={c.id} style={{ flex: m }}><i style={{ background: kleur({ project: null, area: c.id })[0] }} />{c.name} <b className="num">{duur(m)}</b></div>)}</div>
       <p className="mut">{done.length} {done.length === 1 ? 'blokje' : 'blokjes'} klaar, samen {duur(all)}. {track.length ? `Bij ${track.length} telt de echte tijd van de timer, bij de rest de geplande duur.` : ''}</p>
       <h2>Per project</h2><div className="pb">{per.map((x, i) => <div key={x.id}><span className="el"><Sq p={x.t} /><span className="el">{x.t.project ? plek(x.t, d) : `${plek(x.t, d)}, los`}</span></span><div><i style={{ width: `${x.m / max * 100}%`, background: kleur(x.t)[0], '--i': i } as React.CSSProperties} /></div><b className="num">{duur(x.m)}</b></div>)}</div></>}
+    {vast.length > 0 && <><h2>Routines</h2><div className="pb">{vast.map(({ h, n }, i) => <div key={h.id}><span><Sq p={{ project: null, area: h.area ?? undefined }} /><span className="el">{h.name}</span></span><div><i style={{ width: `${n.gedaan / n.totaal * 100}%`, minWidth: n.gedaan ? undefined : 0, background: kleur({ project: null, area: h.area ?? undefined })[0], '--i': i } as React.CSSProperties} /></div><b className="num">{n.gedaan} van {n.totaal}</b></div>)}</div></>}
     {missed.length > 0 && <><h2>Niet afgekomen</h2><Rows tasks={missed} /></>}</section>;
 };
 
@@ -156,5 +147,4 @@ export const Instellingen = () => {
     <div className="card"><h2>Back-up</h2><div className="row"><button className="btn" onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportAll()], { type: 'application/json' })); a.download = `blokje-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }}>Download</button><button className="btn" onClick={() => file.current?.click()}>Zet terug</button><input ref={file} type="file" accept=".json,application/json" hidden onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) try { toast(`${importAll(await f.text())} onderdelen teruggezet`); } catch { toast('Dit is geen back-up van Blokje'); } }} /></div></div></section>;
 };
 
-export const Meer = () => { const d = useData(); return <><div className="row"><Logo s={30} /><b>Blokje</b></div><div className="mm">{([['notities', 'note', 'Notities'], ['gewoontes', 'flame', 'Gewoontes'], ['terugblik', 'chart', 'Terugblik'], ['instellingen', 'gear', 'Instellingen']] as const).map(([v, i, l]) => <button key={v} className="nv" onClick={() => go(v)}><I n={i} />{l}</button>)}</div>{d.cats.map(c => <div key={c.id}><div className="cath"><button className="cn" onClick={() => editCat(c)}><Sq p={{ project: null, area: c.id }} /><span className="el">{c.name}</span></button><button className="ib" aria-label={`Nieuw project in ${c.name}`} onClick={() => newProject(c.id)}><I n="plus" /></button></div>
-  <div className="mm">{d.projects.filter(p => p.area === c.id).map(p => <button key={p.id} className="nv" onClick={() => go('taken', p.id)}><Sq p={p.id} /><span className="el">{p.name || 'Naamloos project'}</span></button>)}</div></div>)}<button className="nv" onClick={newCat}><I n="plus" />Nieuwe categorie</button></>; };
+export const Meer = () => { const d = useData(); return <><div className="row"><Logo s={30} /><b>Blokje</b></div><div className="mm">{([['notities', 'note', 'Notities'], ['gewoontes', 'flame', 'Routines'], ['terugblik', 'chart', 'Terugblik'], ['instellingen', 'gear', 'Instellingen']] as const).map(([v, i, l]) => <button key={v} className="nv" onClick={() => go(v)}><I n={i} />{l}</button>)}</div>{d.cats.map(c => <CatGroep key={c.id} c={c} sheet />)}<button className="nv" onClick={newCat}><I n="plus" />Nieuwe categorie</button></>; };

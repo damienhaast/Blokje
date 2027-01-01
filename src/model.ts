@@ -1,4 +1,4 @@
-import { addDays, addMonths, diff, dow, today, nowMin, stamp } from './dates.ts';
+import { addDays, addMonths, diff, dow, iso, today, nowMin, stamp } from './dates.ts';
 
 /** Het id van een categorie. 'werk' en 'prive' zijn er altijd vanaf het begin. */
 export type Area = string;
@@ -6,14 +6,17 @@ export type Category = { id: string; name: string; color: number; order: number 
 export const CATS: Category[] = [{ id: 'werk', name: 'Werk', color: 3, order: -2 }, { id: 'prive', name: 'Privé', color: 4, order: -1 }];
 export type Repeat = { unit: 'dag' | 'werkdag' | 'week' | 'maand'; n: number; days?: number[]; dom?: number };
 export type Check = { id: string; t: string; d: boolean };
-export type Project = { id: string; name: string; color: number; area: Area; order: number };
+/** Een project heeft geen eigen kleur: het neemt die van zijn categorie over. */
+export type Project = { id: string; name: string; area: Area; order: number };
 export type Task = {
   id: string; title: string; project: string | null; area: Area; status: number;
   date: string | null; start: number | null; dur: number; end: string | null; deadline: string | null;
   repeat: Repeat | null; remind: number | null; note: string; checks: Check[]; spent: number; doneAt: number | null; created: number;
 };
 export type Note = { id: string; title: string; project: string | null; note: string; checks: Check[]; created: number };
-export type Habit = { id: string; name: string; days: Record<string, 1>; order: number };
+/** Een routine. `days` is wat je afvinkte, `on` op welke weekdagen hij hoort (leeg is elke dag), `moment` een plek in MOMENT. */
+export type Habit = { id: string; name: string; days: Record<string, 1>; order: number; on?: number[] | null; moment?: number; area?: Area | null };
+export const MOMENT = ['Hele dag', 'Ochtend', 'Middag', 'Avond'];
 export type Settings = { id: 'settings'; dayStart: number; dayEnd: number };
 
 export const STATUS = ['Te doen', 'Bezig', 'Nakijken', 'Testen', 'Klaar'];
@@ -24,9 +27,30 @@ export const KLEUR = [
   ['#7c4ddb', '#e9dffd', '#55299f'], ['#e5533d', '#ffe1da', '#99290f'], ['#3f9142', '#daf1db', '#22602a'], ['#7b808a', '#e8e9ec', '#44474e'],
 ] as const;
 export const GRIJS = 7;
+/** De eerste kleur die nog geen categorie heeft. */
+export const vrijeKleur = (cats: Category[]) => [0, 1, 2, 3, 4, 5, 6].find(c => !cats.some(x => x.color === c)) ?? cats.length % 7;
 
 /** Duur in minuten. `dur` telt in halve uren en mag een breuk zijn. */
 export const minuten = (t: Pick<Task, 'dur'>) => Math.max(1, Math.round(t.dur * 30));
+
+// ---- Routines
+export const hoort = (h: Habit, day: string) => !h.on?.length || h.on.includes(dow(day));
+/** De eerste dag die meetelt: toen je hem maakte, of eerder als je terug hebt afgevinkt. */
+export const sinds = (h: Habit) => { const gemaakt = h.order > 1e12 ? iso(new Date(h.order)) : today(); return Object.keys(h.days).reduce((a, b) => a < b ? a : b, gemaakt); };
+/** Hoe vaak op rij, alleen geteld op dagen dat hij hoort. Vandaag mag nog open staan. */
+export const reeks = (h: Habit, t0 = today()) => {
+  const van = sinds(h); let n = 0;
+  for (let d = h.days[t0] ? t0 : addDays(t0, -1); d >= van; d = addDays(d, -1)) if (hoort(h, d)) { if (!h.days[d]) break; n++; }
+  return n;
+};
+/** Gedaan en gepland binnen [from, to]. Een extra keer op een vrije dag telt niet mee. */
+export const telling = (h: Habit, from: string, to: string) => {
+  const van = sinds(h); let gedaan = 0, totaal = 0;
+  for (let d = from > van ? from : van; d <= to; d = addDays(d, 1)) if (hoort(h, d)) { totaal++; if (h.days[d]) gedaan++; }
+  return { gedaan, totaal };
+};
+/** Ochtend eerst, wat de hele dag mag als laatste. */
+export const opMoment = (a: Habit, b: Habit) => (a.moment || 9) - (b.moment || 9) || a.order - b.order;
 
 export const uid = () => crypto.randomUUID();
 export const newTask = (o: Partial<Task> = {}): Task => ({

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { type Area, CATS, type Category, type Habit, type Note, type Project, type Settings, type Task, KLAAR, newTask, remindAt, successor, uid } from './model.ts';
+import { type Area, CATS, vrijeKleur, type Category, type Habit, type Note, type Project, type Settings, type Task, KLAAR, newTask, remindAt, successor, uid } from './model.ts';
 import { today } from './dates.ts';
 
 export type Kind = 'task' | 'project' | 'category' | 'note' | 'habit' | 'settings';
@@ -78,7 +78,7 @@ export const setTask = (id: string, patch: Partial<Task>) => {
 export const addTask = (o: Partial<Task>) => { const t = newTask(o); if (t.project) t.area = data.pr.get(t.project)?.area ?? t.area; save('task', t); return t; };
 export const del = (id: string, what = 'Blokje') => { remove(id); toast(`${what} verwijderd`, () => restore(id)); };
 /** De categorie voor iets nieuws: die je nu bekijkt, en anders Privé of de eerste. */
-export const standaard = (): Area => data.cat.has(ui.area) ? ui.area : data.cat.has('prive') ? 'prive' : data.cats[0]?.id ?? 'prive';
+export const standaard = (): Area => ui.cat && data.cat.has(ui.cat) ? ui.cat : data.cat.has(ui.area) ? ui.area : data.cat.has('prive') ? 'prive' : data.cats[0]?.id ?? 'prive';
 /** Een categorie weg: wat erin zat gaat naar de eerste andere. */
 export const delCat = (id: string) => {
   const c = data.cat.get(id), to = data.cats.find(x => x.id !== id); if (!c || !to) return;
@@ -90,7 +90,7 @@ export const delCat = (id: string) => {
 export const toCat = (id: string) => {
   const p = data.pr.get(id); if (!p) return;
   const cat = uid(), used = [...recs.values()].filter(r => !r.deleted && r.data.project === id);
-  put([{ id: cat, kind: 'category', name: p.name, color: p.color, order: Math.max(-1, ...data.cats.map(c => c.order)) + 1 }]);
+  put([{ id: cat, kind: 'category', name: p.name, color: vrijeKleur(data.cats), order: Math.max(-1, ...data.cats.map(c => c.order)) + 1 }]);
   put(used.map(r => ({ ...r.data, project: null, ...(r.data.kind === 'task' ? { area: cat } : {}) }))); remove(id);
   toast(`${p.name} is nu een categorie`, () => { restore(id); put(used.filter(r => !recs.get(r.id)?.deleted).map(r => ({ ...recs.get(r.id)!.data, project: id, ...(r.data.kind === 'task' ? { area: p.area } : {}) }))); remove(cat); });
 };
@@ -153,12 +153,12 @@ export const dropEmptySeed = () => {
 export type View = 'agenda' | 'vandaag' | 'taken' | 'notities' | 'gewoontes' | 'terugblik' | 'instellingen';
 export const VIEWS: View[] = ['agenda', 'vandaag', 'taken', 'notities', 'gewoontes', 'terugblik', 'instellingen'];
 export type Mode = 'dag' | 'week' | 'maand';
-export type Ui = { view: View; mode: Mode; anchor: string; area: Area; project: string | null; open: string | null; quick: null | 'nieuw' | 'zoek'; edit: null | { soort: 'project' | 'cat'; id?: string; area: Area }; tray: boolean; toast: null | { text: string; undo?: () => void } };
+export type Ui = { view: View; mode: Mode; anchor: string; area: Area; project: string | null; cat: Area | null; open: string | null; quick: null | 'nieuw' | 'zoek'; edit: null | { soort: 'project' | 'cat' | 'routine'; id?: string; area: Area }; tray: boolean; toast: null | { text: string; undo?: () => void } };
 const load = <T,>(k: string, d: T, ok: (v: unknown) => boolean): T => { try { const v = JSON.parse(localStorage.getItem(k) ?? 'null'); return ok(v) ? v : d; } catch { return d; } };
 const small = matchMedia('(max-width: 860px)').matches;
 let ui: Ui = {
   view: 'agenda', mode: load<Mode>('mode', small ? 'dag' : 'week', v => ['dag', 'week', 'maand'].includes(v as string)), anchor: today(),
-  area: load<Ui['area']>('area', 'alles', v => typeof v === 'string'), project: null, open: null, quick: null, edit: null, tray: false, toast: null,
+  area: load<Ui['area']>('area', 'alles', v => typeof v === 'string'), project: null, cat: null, open: null, quick: null, edit: null, tray: false, toast: null,
 };
 const uiSubs = new Set<() => void>();
 export const useUi = () => useSyncExternalStore(f => { uiSubs.add(f); return () => { uiSubs.delete(f); }; }, () => ui);
@@ -172,11 +172,11 @@ let timer = 0;
 export const toast = (text: string, undo?: () => void) => { clearTimeout(timer); setUi({ toast: { text, undo } }); timer = window.setTimeout(() => setUi({ toast: null }), undo ? 7000 : 4000); };
 
 // De terugknop van telefoon en browser sluit eerst het open blokje.
-type H = { view: View; project: string | null; open: string | null };
-const snap = (): H => ({ view: ui.view, project: ui.project, open: ui.open });
+type H = { view: View; project: string | null; cat: Area | null; open: string | null };
+const snap = (): H => ({ view: ui.view, project: ui.project, cat: ui.cat, open: ui.open });
 history.replaceState(snap(), '');
 addEventListener('popstate', e => { const s = e.state as H | null; if (s) setUi({ ...s, quick: null, edit: null, tray: false }); });
-export const go = (view: View, project: string | null = null) => { setUi({ view, project, open: null, tray: false }); history.pushState(snap(), ''); };
+export const go = (view: View, project: string | null = null, cat: Area | null = null) => { setUi({ view, project, cat, open: null, tray: false }); history.pushState(snap(), ''); };
 export const openItem = (id: string) => { const was = ui.open; if (was === id) return; setUi({ open: id, quick: null, tray: false }); if (was) history.replaceState(snap(), ''); else history.pushState(snap(), ''); };
 export const closeItem = () => { if (!ui.open) return; if ((history.state as H | null)?.open && history.length > 1) history.back(); else setUi({ open: null }); };
 

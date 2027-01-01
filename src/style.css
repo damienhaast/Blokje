@@ -181,3 +181,11 @@ div.late .tn{flex:1 1 55%}div.late .row{width:100%;padding:0 0 8px 22px}
 .toasts{bottom:auto;top:calc(12px + var(--t))}.toast.uit{transform:translateY(-14px) scale(.94)}@starting-style{.toast{transform:translateY(-26px) scale(.9)}}dialog.quick{margin-top:max(12px,var(--t))}.opt .el{flex:1 1 70%}.opt{min-height:52px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Categorieën in het menu en routines */
+.cath .nvr{flex:1;min-width:0}.cath .klap{width:22px;height:28px;flex:none;margin-right:-4px}.klap svg{transition:rotate .36s var(--veer)}.klap[aria-expanded=false] svg{rotate:-90deg}
+.cn{position:relative;z-index:1;padding:5px 8px}.cn.on:hover{background:none}.cn em{margin-left:auto;font-style:normal;color:var(--mut);font-size:12.5px;font-weight:400;font-variant-numeric:tabular-nums}
+.catg .vouw>div{position:static!important}.sheet .cath .klap{width:34px;height:40px;margin-left:-8px}.sheet .cn{min-height:40px}.sheet .nvr em{opacity:1}
+.hab .el{min-width:0}.hab.af .el{color:var(--mut)}.hw .vrij:not(.on){background:none;box-shadow:none;opacity:.5}.ticks .vrij{opacity:.3}
+.hb .tn .el{display:block;font-weight:600;font-size:16px}.hb .tn small{display:flex;align-items:center;gap:6px}.hb .tn .sq{width:9px;height:9px}
+.side .catg .nvr .nv{padding-left:36px}
